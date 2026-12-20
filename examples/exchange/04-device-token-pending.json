@@ -1,0 +1,19 @@
+{
+  "title": "Poll for the credential before the person approves",
+  "schemas": { "response": "oauth.json#/$defs/tokenError" },
+  "request": {
+    "method": "POST",
+    "url": "https://tms.example.com/oauth/token",
+    "headers": { "Content-Type": "application/x-www-form-urlencoded" },
+    "form": {
+      "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+      "device_code": "GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS",
+      "client_id": "lxcp-public-client"
+    }
+  },
+  "response": {
+    "status": 400,
+    "headers": { "Content-Type": "application/json", "Cache-Control": "no-store" },
+    "body": { "error": "authorization_pending" }
+  }
+}

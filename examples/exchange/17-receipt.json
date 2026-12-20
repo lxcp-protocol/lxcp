@@ -1,0 +1,31 @@
+{
+  "title": "Read the receipt of the second proposal",
+  "schemas": { "response": "receipt.json" },
+  "request": {
+    "method": "GET",
+    "url": "https://tms.example.com/lxcp/receipts/rc_1002",
+    "headers": { "Authorization": "Bearer EXAMPLE-NOT-A-REAL-TOKEN-7d1f" }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json", "lxcp-version": "0.1" },
+    "body": {
+      "id": "rc_1002",
+      "segment": { "workItem": "wi_456", "unit": "u2", "segment": "s1" },
+      "mode": "proposed",
+      "revision": "r2",
+      "delivery": "dlv_901",
+      "proposal": "p_2",
+      "targetSha256": "6369db8855551468e4a4b88f1d414a3dbb7ab6967e4008f300df0373d6754769",
+      "origin": { "kind": "llm", "model": "example-model-2026-10", "declaredBy": "client" },
+      "before": { "kind": "mt", "detail": "example-mt" },
+      "actor": { "kind": "agent", "id": "agent_51", "onBehalfOf": { "kind": "person", "id": "u_789" } },
+      "credential": "cred_abc",
+      "session": "sess_2026-12-20_a",
+      "step": { "kind": "translate", "id": "step_tr" },
+      "at": "2026-12-20T15:10:42Z",
+      "reason": "Edited the MT draft to follow the wording of the 87% TM match.",
+      "contextRefs": ["match:m1", "term:t13"]
+    }
+  }
+}

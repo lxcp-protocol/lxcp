@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lxcp.org/schema/0.1/actions.json",
+  "title": "Work item action bodies",
+  "description": "Request bodies for accept, decline, lease renewal and submit, and the lease answer.",
+  "$comment": "NAME: placeholder name 'lxcp', see common.json.",
+  "$defs": {
+    "acceptRequest": {
+      "type": "object",
+      "properties": {
+        "leaseSeconds": { "type": "integer", "minimum": 60, "description": "Requested lease length. The server may grant less." }
+      }
+    },
+    "declineRequest": {
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "enum": ["capacity", "deadline", "rate", "language", "content", "other"] },
+        "reason": { "type": "string", "maxLength": 2000 }
+      }
+    },
+    "leaseRequest": {
+      "type": "object",
+      "properties": {
+        "leaseSeconds": { "type": "integer", "minimum": 60 }
+      }
+    },
+    "leaseResponse": {
+      "type": "object",
+      "required": ["workItem", "lease"],
+      "properties": {
+        "workItem": { "$ref": "common.json#/$defs/id" },
+        "lease": { "$ref": "assignment.json#/$defs/lease" }
+      }
+    },
+    "submitRequest": {
+      "type": "object",
+      "properties": {
+        "note": { "type": "string", "maxLength": 4000, "description": "Note for the next step or the project manager." }
+      }
+    }
+  }
+}

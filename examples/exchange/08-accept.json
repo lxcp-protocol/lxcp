@@ -1,0 +1,33 @@
+{
+  "title": "Accept the work item and ask for a four-hour lease",
+  "schemas": { "request": "actions.json#/$defs/acceptRequest", "response": "work-item.json" },
+  "request": {
+    "method": "POST",
+    "url": "https://tms.example.com/lxcp/work-items/wi_456/accept",
+    "headers": { "Authorization": "Bearer EXAMPLE-NOT-A-REAL-TOKEN-7d1f", "Content-Type": "application/json" },
+    "body": { "leaseSeconds": 14400 }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json", "lxcp-version": "0.1" },
+    "body": {
+      "id": "wi_456",
+      "title": "Product guide, German",
+      "customer": { "id": "cust_123", "name": "Northwind Outdoor" },
+      "sourceLanguage": "en-US",
+      "targetLanguage": "de-DE",
+      "step": { "kind": "translate", "order": 1, "id": "step_tr", "label": "Translation" },
+      "scope": [ { "kind": "file", "id": "file_9", "name": "product-guide.docx" } ],
+      "status": "in_progress",
+      "subState": "exampletms:ACCEPTED",
+      "assignment": {
+        "holder": { "kind": "person", "id": "u_789", "name": "Dana Weber", "isYou": true },
+        "mode": "offer",
+        "acceptedAt": "2026-12-20T15:01:10Z",
+        "lease": { "expires": "2026-12-20T19:01:10Z", "renewable": true, "maxSeconds": 28800 }
+      },
+      "due": "2027-01-06T17:00:00+01:00",
+      "openLink": "https://tms.example.com/.well-known/lxcp?workItem=wi_456"
+    }
+  }
+}

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- NAME: "lxcp" is a placeholder protocol code (see README.md). The same work item as units.jsonl, as XLIFF 2.2. -->
+<xliff xmlns="urn:oasis:names:tc:xliff:document:2.2" version="2.2" srcLang="en-US" trgLang="de-DE"
+       xmlns:mda="urn:oasis:names:tc:xliff:metadata:2.0"
+       xmlns:mtc="urn:oasis:names:tc:xliff:matches:2.0"
+       xmlns:gls="urn:oasis:names:tc:xliff:glossary:2.0">
+  <file id="file_9" original="product-guide.docx">
+    <mda:metadata>
+      <mda:metaGroup category="lxcp:workItem">
+        <mda:meta type="id">wi_456</mda:meta>
+        <mda:meta type="server">https://tms.example.com/lxcp</mda:meta>
+        <mda:meta type="step.kind">translate</mda:meta>
+        <mda:meta type="step.id">step_tr</mda:meta>
+      </mda:metaGroup>
+    </mda:metadata>
+    <unit id="u1">
+      <gls:glossary>
+        <gls:glossEntry id="t12">
+          <gls:term source="Northwind product terms">Save</gls:term>
+          <gls:translation>Speichern</gls:translation>
+        </gls:glossEntry>
+      </gls:glossary>
+      <mda:metadata>
+        <mda:metaGroup id="lxcp-s1" category="lxcp:segment">
+          <mda:meta type="segment">s1</mda:meta>
+          <mda:meta type="revision">r1</mda:meta>
+        </mda:metaGroup>
+      </mda:metadata>
+      <notes>
+        <note category="lxcp:context">Button hint, settings page</note>
+      </notes>
+      <segment id="s1" state="initial">
+        <source>Press <pc id="1">Save</pc> to keep your changes.</source>
+      </segment>
+    </unit>
+    <unit id="u2">
+      <mtc:matches>
+        <mtc:match ref="#s1" similarity="87" type="tm" origin="Northwind main TM">
+          <source>The tent fits three people.</source>
+          <target>Das Zelt bietet Platz für drei Personen.</target>
+        </mtc:match>
+      </mtc:matches>
+      <mda:metadata>
+        <mda:metaGroup id="lxcp-s1" category="lxcp:segment">
+          <mda:meta type="segment">s1</mda:meta>
+          <mda:meta type="revision">r1</mda:meta>
+          <mda:meta type="origin.kind">mt</mda:meta>
+        </mda:metaGroup>
+      </mda:metadata>
+      <segment id="s1" state="initial">
+        <source>The tent fits two people.</source>
+        <target>Das Zelt passt für zwei Personen.</target>
+      </segment>
+    </unit>
+    <unit id="u3">
+      <mda:metadata>
+        <mda:metaGroup id="lxcp-s1" category="lxcp:segment">
+          <mda:meta type="segment">s1</mda:meta>
+          <mda:meta type="revision">r4</mda:meta>
+        </mda:metaGroup>
+      </mda:metadata>
+      <notes>
+        <note id="c1" category="lxcp:comment">Safety text: keep it short and direct.</note>
+      </notes>
+      <segment id="s1" state="initial">
+        <source>Do not store the stove inside the tent.</source>
+      </segment>
+    </unit>
+    <unit id="u4">
+      <mda:metadata>
+        <mda:metaGroup id="lxcp-s1" category="lxcp:segment">
+          <mda:meta type="segment">s1</mda:meta>
+          <mda:meta type="revision">r2</mda:meta>
+          <mda:meta type="locked">true</mda:meta>
+        </mda:metaGroup>
+      </mda:metadata>
+      <segment id="s1" state="final">
+        <source>Northwind Outdoor</source>
+        <target>Northwind Outdoor</target>
+      </segment>
+    </unit>
+  </file>
+</xliff>

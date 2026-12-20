@@ -1,0 +1,23 @@
+{
+  "title": "Start a device sign-in (RFC 8628). The request body is form-encoded; shown here as fields.",
+  "schemas": { "response": "oauth.json#/$defs/deviceAuthorizationResponse" },
+  "request": {
+    "method": "POST",
+    "url": "https://tms.example.com/oauth/device_authorization",
+    "headers": { "Content-Type": "application/x-www-form-urlencoded" },
+    "form": { "client_id": "lxcp-public-client", "scope": "read propose commit actor:agent" }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json", "Cache-Control": "no-store" },
+    "body": {
+      "device_code": "GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS",
+      "user_code": "WDJB-MJHT",
+      "verification_uri": "https://tms.example.com/device",
+      "verification_uri_complete": "https://tms.example.com/device?user_code=WDJB-MJHT",
+      "expires_in": 900,
+      "interval": 5
+    }
+  },
+  "note": "The client prints: 'Open https://tms.example.com/device and enter WDJB-MJHT.' On the approval page the person ticks two customers (Northwind Outdoor and Fabrikam Furniture), sees for each the role translate, permissions read, propose and commit, and that an agent will act for them, then approves once. The rest of the exchange uses the Northwind credential."
+}

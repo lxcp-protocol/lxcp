@@ -1,0 +1,32 @@
+{
+  "terms": [
+    {
+      "id": "t12",
+      "termbase": "Northwind product terms",
+      "languages": [
+        { "language": "en-US", "terms": [ { "text": "Save", "status": "preferred" } ] },
+        { "language": "de-DE", "terms": [ { "text": "Speichern", "status": "preferred" }, { "text": "Sichern", "status": "deprecated" } ] }
+      ]
+    },
+    {
+      "id": "t13",
+      "termbase": "Northwind product terms",
+      "languages": [
+        { "language": "en-US", "terms": [ { "text": "tent", "status": "preferred" } ] },
+        { "language": "de-DE", "terms": [ { "text": "Zelt", "status": "preferred" } ] }
+      ]
+    }
+  ],
+  "style": [
+    { "id": "sg1", "kind": "instruction", "title": "Address", "text": "Address the reader formally (Sie)." }
+  ],
+  "comments": [
+    {
+      "id": "c1",
+      "text": "Safety text: keep it short and direct.",
+      "author": { "name": "Northwind docs team", "kind": "customer" },
+      "segment": { "unit": "u3", "segment": "s1" },
+      "status": "open"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "id": "wi_456",
+  "title": "Product guide, German",
+  "customer": { "id": "cust_123", "name": "Northwind Outdoor" },
+  "project": { "id": "prj_77", "name": "Spring catalogue 2027" },
+  "sourceLanguage": "en-US",
+  "targetLanguage": "de-DE",
+  "step": { "kind": "translate", "order": 1, "id": "step_tr", "label": "Translation" },
+  "scope": [ { "kind": "file", "id": "file_9", "name": "product-guide.docx" } ],
+  "status": "in_progress",
+  "due": "2027-01-06T17:00:00+01:00",
+  "wordCount": 1840,
+  "segmentCount": 4
+}

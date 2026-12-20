@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lxcp.org/schema/0.1/delivery-response.json",
+  "title": "Delivery result",
+  "description": "Answer to a segment delivery or a file delivery that was applied.",
+  "$comment": "NAME: placeholder name 'lxcp', see common.json.",
+  "type": "object",
+  "required": ["delivery", "workItem", "results"],
+  "properties": {
+    "delivery": { "$ref": "common.json#/$defs/id" },
+    "workItem": { "$ref": "common.json#/$defs/id" },
+    "mode": { "type": "string", "enum": ["propose", "commit"] },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["unit", "segment", "outcome", "revision"],
+        "properties": {
+          "unit": { "$ref": "common.json#/$defs/id" },
+          "segment": { "$ref": "common.json#/$defs/id" },
+          "outcome": { "type": "string", "enum": ["proposed", "committed", "unchanged"] },
+          "revision": { "$ref": "common.json#/$defs/revision" },
+          "state": { "$ref": "common.json#/$defs/segmentState", "description": "The state as stored. May be lower than requested when the server cannot store the requested value (see the card's segmentStatus)." },
+          "attention": { "$ref": "common.json#/$defs/attention" },
+          "proposal": { "$ref": "common.json#/$defs/id" },
+          "receipt": { "$ref": "common.json#/$defs/id" }
+        }
+      }
+    },
+    "ext": { "$ref": "common.json#/$defs/ext" }
+  }
+}

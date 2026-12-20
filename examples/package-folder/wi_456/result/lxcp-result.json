@@ -1,0 +1,28 @@
+{
+  "version": "0.1",
+  "kind": "result",
+  "package": "pkg_wi_456_1",
+  "packageManifestSha256": "bafc701579e0b0b97f03cc3fc9b7e2d6361c43d86af4a3c71becb722e78dbe20",
+  "created": "2026-12-20T17:40:00Z",
+  "mode": "commit",
+  "submitted": true,
+  "actor": {
+    "kind": "person",
+    "id": "u_789",
+    "name": "Dana Weber"
+  },
+  "producer": {
+    "name": "example-desktop-cat",
+    "version": "3.1"
+  },
+  "note": "Source of u3 may be outdated; please check against the printed manual.",
+  "contents": [
+    {
+      "path": "deliveries.jsonl",
+      "role": "deliveries",
+      "mediaType": "application/jsonl",
+      "sha256": "6183df219e47dd15483fe5280482a7c1ae93226c3ddbc858f8e5cf1740dcb18d",
+      "bytes": 777
+    }
+  ]
+}

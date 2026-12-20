@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lxcp.org/schema/0.1/result-manifest.json",
+  "title": "Result manifest (level 0)",
+  "description": "The file result/lxcp-result.json, written last by the worker, so its presence means the result is complete.",
+  "$comment": "NAME: placeholder name 'lxcp', see common.json.",
+  "type": "object",
+  "required": ["version", "kind", "package", "packageManifestSha256", "created", "mode", "submitted", "contents"],
+  "properties": {
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+    "kind": { "const": "result" },
+    "package": { "$ref": "common.json#/$defs/id" },
+    "packageManifestSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of the lxcp-manifest.json bytes the worker received. Binds the result to that package."
+    },
+    "created": { "$ref": "common.json#/$defs/dateTime" },
+    "mode": { "type": "string", "enum": ["propose", "commit"] },
+    "submitted": { "type": "boolean", "description": "True: the worker considers the work item done (same as submit over HTTP)." },
+    "actor": { "$ref": "common.json#/$defs/actor" },
+    "producer": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 200 },
+        "version": { "type": "string", "maxLength": 64 }
+      }
+    },
+    "note": { "type": "string", "maxLength": 4000 },
+    "contents": { "$ref": "package-manifest.json#/$defs/contents" },
+    "ext": { "$ref": "common.json#/$defs/ext" }
+  }
+}

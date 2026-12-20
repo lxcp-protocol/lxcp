@@ -1,0 +1,586 @@
+# NAME: "Localization Exchange and Context Protocol" and "lxcp" are placeholders. Rename by find-and-replace (see README.md).
+# Schemas are referenced from ../schema/, which is the source of truth for every object.
+openapi: 3.1.0
+info:
+  title: Localization Exchange and Context Protocol, HTTP binding
+  version: "0.1"
+  summary: Sign in, find work, pull a work package, deliver, hear about changes, read provenance.
+  description: |
+    HTTP binding of the Localization Exchange and Context Protocol 0.1 (draft). The normative text is spec/lxcp-0.1.md.
+    Every path is relative to the `api` base URL named in the server's discovery card, except the card itself,
+    which is always at https://<host>/.well-known/lxcp. Every error answer is application/problem+json with the
+    members code, retryable and (for forbidden) requiredScope.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+servers:
+  - url: https://tms.example.com/lxcp
+    description: Example. The real base URL is the card's `api` member.
+security:
+  - bearer: []
+tags:
+  - name: discovery
+  - name: sign-in
+  - name: work
+  - name: package
+  - name: delivery
+  - name: events
+  - name: provenance
+paths:
+  /.well-known/lxcp:
+    get:
+      operationId: getCard
+      tags: [discovery]
+      summary: Read the discovery card
+      description: Served at the origin root, without sign-in. At most 8192 bytes. A browser asking for text/html may get a human page; a `workItem` query parameter makes this URL an open link (spec section 15).
+      security: []
+      servers:
+        - url: https://tms.example.com
+          description: Always the origin root of the host.
+      parameters:
+        - name: workItem
+          in: query
+          required: false
+          description: Present only in open links. Ignored by the card itself.
+          schema: { type: string }
+      responses:
+        "200":
+          description: The card.
+          content:
+            application/lxcp+json:
+              schema: { $ref: "../schema/card.json" }
+            application/json:
+              schema: { $ref: "../schema/card.json" }
+  /oauth/device_authorization:
+    post:
+      operationId: startDeviceSignIn
+      tags: [sign-in]
+      summary: Start a device sign-in (RFC 8628)
+      description: The real URL is the card's signIn entry `deviceAuthorizationEndpoint`; this path is an example.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [client_id]
+              properties:
+                client_id: { type: string }
+                scope: { type: string, description: "Optional, for example: read propose actor:agent" }
+      responses:
+        "200":
+          description: Device and user codes.
+          content:
+            application/json:
+              schema: { $ref: "../schema/oauth.json#/$defs/deviceAuthorizationResponse" }
+        "400":
+          description: OAuth error.
+          content:
+            application/json:
+              schema: { $ref: "../schema/oauth.json#/$defs/tokenError" }
+  /oauth/token:
+    post:
+      operationId: pollDeviceToken
+      tags: [sign-in]
+      summary: Poll for the credential (RFC 8628 token request)
+      description: The real URL is the card's signIn entry `tokenEndpoint`. Poll no faster than `interval`; on slow_down add 5 seconds.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [grant_type, device_code, client_id]
+              properties:
+                grant_type: { const: "urn:ietf:params:oauth:grant-type:device_code" }
+                device_code: { type: string }
+                client_id: { type: string }
+      responses:
+        "200":
+          description: One credential per customer the person ticked, in `credentials`, each scoped to exactly one customer. `access_token` repeats the first entry for plain RFC 8628 clients.
+          content:
+            application/json:
+              schema: { $ref: "../schema/oauth.json#/$defs/tokenResponse" }
+        "400":
+          description: authorization_pending, slow_down, access_denied or expired_token.
+          content:
+            application/json:
+              schema: { $ref: "../schema/oauth.json#/$defs/tokenError" }
+  /whoami:
+    get:
+      operationId: whoami
+      tags: [sign-in]
+      summary: Read the scope of the calling credential
+      parameters:
+        - $ref: "#/components/parameters/Version"
+      responses:
+        "200":
+          description: The scope.
+          headers:
+            lxcp-version: { $ref: "#/components/headers/Version" }
+          content:
+            application/json:
+              schema: { $ref: "../schema/scope.json" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        default: { $ref: "#/components/responses/Problem" }
+  /work-items:
+    get:
+      operationId: listWorkItems
+      tags: [work]
+      summary: List the work items this credential may see
+      parameters:
+        - name: status
+          in: query
+          description: Comma-separated statuses. Default all except completed, cancelled and failed.
+          schema: { type: string }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Version"
+      responses:
+        "200":
+          description: A page of work items.
+          content:
+            application/json:
+              schema: { $ref: "../schema/work-list.json" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        default: { $ref: "#/components/responses/Problem" }
+  /work-items/{workItemId}:
+    parameters:
+      - $ref: "#/components/parameters/WorkItemId"
+    get:
+      operationId: getWorkItem
+      tags: [work]
+      summary: Read one work item
+      responses:
+        "200":
+          description: The work item.
+          content:
+            application/json:
+              schema: { $ref: "../schema/work-item.json" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Problem" }
+  /work-items/{workItemId}/accept:
+    parameters:
+      - $ref: "#/components/parameters/WorkItemId"
+    post:
+      operationId: acceptWorkItem
+      tags: [work]
+      summary: Accept an offered or assigned work item (needs commit)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "../schema/actions.json#/$defs/acceptRequest" }
+      responses:
+        "200":
+          description: The work item, now in_progress and held by the caller.
+          content:
+            application/json:
+              schema: { $ref: "../schema/work-item.json" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Problem" }
+  /work-items/{workItemId}/decline:
+    parameters:
+      - $ref: "#/components/parameters/WorkItemId"
+    post:
+      operationId: declineWorkItem
+      tags: [work]
+      summary: Decline or hand back a work item (needs commit)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "../schema/actions.json#/$defs/declineRequest" }
+      responses:
+        "200":
+          description: The work item, back to offered or pending with no holder.
+          content:
+            application/json:
+              schema: { $ref: "../schema/work-item.json" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Problem" }
+  /work-items/{workItemId}/lease:
+    parameters:
+      - $ref: "#/components/parameters/WorkItemId"
+    post:
+      operationId: renewLease
+      tags: [work]
+      summary: Renew the caller's lease (needs commit)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "../schema/actions.json#/$defs/leaseRequest" }
+      responses:
+        "200":
+          description: The new lease.
+          content:
+            application/json:
+              schema: { $ref: "../schema/actions.json#/$defs/leaseResponse" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Problem" }
+  /work-items/{workItemId}/package:
+    parameters:
+      - $ref: "#/components/parameters/WorkItemId"
+    get:
+      operationId: getWorkPackage
+      tags: [package]
+      summary: Pull a page of the work package
+      description: The first page (neither cursor nor units given) carries the context. Other pages carry units only.
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - name: limit
+          in: query
+          description: Units per page, at most the card's maxPageUnits.
+          schema: { type: integer, minimum: 1 }
+        - name: units
+          in: query
+          description: Comma-separated unit ids, to re-read only those units.
+          schema: { type: string }
+      responses:
+        "200":
+          description: A page of the package.
+          content:
+            application/json:
+              schema: { $ref: "../schema/work-package.json" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Problem" }
+  /work-items/{workItemId}/file:
+    parameters:
+      - $ref: "#/components/parameters/WorkItemId"
+    get:
+      operationId: getBilingualFile
+      tags: [package]
+      summary: Download the work item as a bilingual file
+      description: Offered when the card lists fileFormats. XLIFF 2.2 is required among them; per-segment revisions are recorded in the file.
+      responses:
+        "200":
+          description: The bilingual file.
+          content:
+            application/xliff+xml:
+              schema: { type: string }
+            application/octet-stream:
+              schema: { type: string, contentMediaType: application/octet-stream }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "406":
+          description: No offered format matches Accept.
+          content:
+            application/problem+json:
+              schema: { $ref: "../schema/error.json" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: deliverFile
+      tags: [delivery]
+      summary: Deliver a returned bilingual file
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/Session"
+        - name: mode
+          in: query
+          required: true
+          schema: { type: string, enum: [propose, commit] }
+      requestBody:
+        required: true
+        content:
+          application/xliff+xml:
+            schema: { type: string }
+          application/octet-stream:
+            schema: { type: string, contentMediaType: application/octet-stream }
+      responses:
+        "200":
+          description: Applied. Lists segments whose target or status changed.
+          content:
+            application/json:
+              schema: { $ref: "../schema/delivery-response.json" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /work-items/{workItemId}/deliveries:
+    parameters:
+      - $ref: "#/components/parameters/WorkItemId"
+    post:
+      operationId: deliverSegments
+      tags: [delivery]
+      summary: Propose or commit targets for segments (all or nothing)
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/Session"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "../schema/delivery-request.json" }
+      responses:
+        "200":
+          description: Applied.
+          content:
+            application/json:
+              schema: { $ref: "../schema/delivery-response.json" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /work-items/{workItemId}/submit:
+    parameters:
+      - $ref: "#/components/parameters/WorkItemId"
+    post:
+      operationId: submitWorkItem
+      tags: [work]
+      summary: Say the work item is done (needs commit)
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "../schema/actions.json#/$defs/submitRequest" }
+      responses:
+        "200":
+          description: The work item, now delivered or completed.
+          content:
+            application/json:
+              schema: { $ref: "../schema/work-item.json" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Problem" }
+  /events:
+    get:
+      operationId: pollEvents
+      tags: [events]
+      summary: Read the event feed (long poll)
+      parameters:
+        - name: after
+          in: query
+          description: The `next` value of the previous answer. Absent starts at the current position.
+          schema: { type: string }
+        - $ref: "#/components/parameters/Limit"
+        - name: wait
+          in: query
+          description: Seconds to hold the request open for new events, up to the card's maxWaitSeconds.
+          schema: { type: integer, minimum: 0, maximum: 60 }
+      responses:
+        "200":
+          description: Events and the next cursor.
+          content:
+            application/json:
+              schema: { $ref: "../schema/event-page.json" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "410": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        default: { $ref: "#/components/responses/Problem" }
+  /subscriptions:
+    get:
+      operationId: listSubscriptions
+      tags: [events]
+      summary: List this credential's webhook subscriptions
+      responses:
+        "200":
+          description: Subscriptions, without secrets.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "../schema/subscription.json" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createSubscription
+      tags: [events]
+      summary: Register an HTTPS URL for signed webhook pushes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "../schema/subscription.json" }
+      responses:
+        "201":
+          description: Created. The secret is shown only in this answer.
+          content:
+            application/json:
+              schema: { $ref: "../schema/subscription.json" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        default: { $ref: "#/components/responses/Problem" }
+  /subscriptions/{subscriptionId}:
+    delete:
+      operationId: deleteSubscription
+      tags: [events]
+      summary: Remove a webhook subscription
+      parameters:
+        - name: subscriptionId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "204":
+          description: Removed.
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Problem" }
+  /receipts:
+    get:
+      operationId: listReceipts
+      tags: [provenance]
+      summary: List receipts of a work item, newest first
+      parameters:
+        - name: workItem
+          in: query
+          required: true
+          schema: { type: string }
+        - name: unit
+          in: query
+          schema: { type: string }
+        - name: segment
+          in: query
+          schema: { type: string }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: A page of receipts.
+          content:
+            application/json:
+              schema: { $ref: "../schema/receipt.json#/$defs/page" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Problem" }
+  /receipts/{receiptId}:
+    get:
+      operationId: getReceipt
+      tags: [provenance]
+      summary: Read one receipt
+      parameters:
+        - name: receiptId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The receipt.
+          content:
+            application/json:
+              schema: { $ref: "../schema/receipt.json" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Problem" }
+webhooks:
+  event:
+    post:
+      operationId: receiveEvent
+      summary: A pushed event (optional webhooks)
+      description: Signed with the Standard Webhooks scheme. Verify webhook-signature over "<webhook-id>.<webhook-timestamp>.<body>" before trusting the body.
+      parameters:
+        - { name: webhook-id, in: header, required: true, schema: { type: string } }
+        - { name: webhook-timestamp, in: header, required: true, schema: { type: string } }
+        - { name: webhook-signature, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/cloudevents+json:
+            schema: { $ref: "../schema/event.json" }
+      responses:
+        "200":
+          description: Acknowledged. Any 2xx acknowledges.
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: Any credential from the sign-in menu (API key, personal token, device code, OAuth). Never in a query string.
+  parameters:
+    WorkItemId:
+      name: workItemId
+      in: path
+      required: true
+      schema: { type: string }
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 1000 }
+    Version:
+      name: lxcp-version
+      in: header
+      required: false
+      schema: { type: string, pattern: "^[0-9]+\\.[0-9]+$" }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 1, maxLength: 255 }
+    Session:
+      name: lxcp-session
+      in: header
+      required: false
+      description: Opaque client-chosen id that groups one working session; recorded in receipts.
+      schema: { type: string, maxLength: 200 }
+  headers:
+    Version:
+      schema: { type: string }
+    RetryAfter:
+      schema: { type: integer }
+  responses:
+    Problem:
+      description: An error.
+      content:
+        application/problem+json:
+          schema: { $ref: "../schema/error.json" }
+    Unauthenticated:
+      description: No valid credential. Read the card and sign in.
+      headers:
+        WWW-Authenticate:
+          schema: { type: string }
+        Link:
+          description: '<https://<host>/.well-known/lxcp>; rel="describedby"'
+          schema: { type: string }
+      content:
+        application/problem+json:
+          schema: { $ref: "../schema/error.json" }
+    Forbidden:
+      description: forbidden (see requiredScope) or self_review.
+      content:
+        application/problem+json:
+          schema: { $ref: "../schema/error.json" }
+    NotFound:
+      description: Not found, or belongs to another customer (indistinguishable).
+      content:
+        application/problem+json:
+          schema: { $ref: "../schema/error.json" }
+    Conflict:
+      description: stale, wrong_status, idempotency_conflict, lease_expired or incomplete.
+      content:
+        application/problem+json:
+          schema: { $ref: "../schema/error.json" }
+    RateLimited:
+      description: Slow down.
+      headers:
+        Retry-After: { $ref: "#/components/headers/RetryAfter" }
+      content:
+        application/problem+json:
+          schema: { $ref: "../schema/error.json" }

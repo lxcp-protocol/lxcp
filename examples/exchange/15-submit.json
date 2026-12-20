@@ -1,0 +1,30 @@
+{
+  "title": "Submit the work item after the person has decided the proposals",
+  "schemas": { "request": "actions.json#/$defs/submitRequest", "response": "work-item.json" },
+  "request": {
+    "method": "POST",
+    "url": "https://tms.example.com/lxcp/work-items/wi_456/submit",
+    "headers": {
+      "Authorization": "Bearer EXAMPLE-NOT-A-REAL-TOKEN-7d1f",
+      "Content-Type": "application/json",
+      "Idempotency-Key": "8f14e45f-ceea-467a-a2c3-6a7a1d2c0006"
+    },
+    "body": { "note": "Source of u3 changed during the job; translation follows the new text." }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json", "lxcp-version": "0.1" },
+    "body": {
+      "id": "wi_456",
+      "customer": { "id": "cust_123", "name": "Northwind Outdoor" },
+      "sourceLanguage": "en-US",
+      "targetLanguage": "de-DE",
+      "step": { "kind": "translate", "order": 1, "id": "step_tr", "label": "Translation" },
+      "scope": [ { "kind": "file", "id": "file_9", "name": "product-guide.docx" } ],
+      "status": "delivered",
+      "subState": "exampletms:DELIVERED",
+      "progress": { "initial": 0, "translated": 3, "reviewed": 0, "final": 1 },
+      "next": "wi_457"
+    }
+  }
+}

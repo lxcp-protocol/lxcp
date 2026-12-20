@@ -1,0 +1,43 @@
+{
+  "version": "0.1",
+  "kind": "package",
+  "id": "pkg_wi_456_1",
+  "created": "2026-12-20T15:05:00Z",
+  "producer": {
+    "name": "example-tms",
+    "version": "5.2.0"
+  },
+  "server": "https://tms.example.com/lxcp",
+  "workItem": "wi_456",
+  "contents": [
+    {
+      "path": "work.json",
+      "role": "work-item",
+      "mediaType": "application/json",
+      "sha256": "2a89ebb505b393d40383e8fa2e5001c81559c361fde7cc7628db2482e97b49d3",
+      "bytes": 522
+    },
+    {
+      "path": "context.json",
+      "role": "context",
+      "mediaType": "application/json",
+      "sha256": "3ad56be7d7380375d7581373ec321d891cefbef140e85ab86d7ea25b625a9f5e",
+      "bytes": 1018
+    },
+    {
+      "path": "units.jsonl",
+      "role": "units",
+      "mediaType": "application/jsonl",
+      "sha256": "268d250cc69ba5be65f4352b26e18376263eb0620e8546ebe5115eaea9101527",
+      "bytes": 977
+    },
+    {
+      "path": "files/product-guide.xlf",
+      "role": "file",
+      "mediaType": "application/xliff+xml",
+      "sha256": "c9c856a64843eeb0529307d7557e710f5dc068447fe128c7856d30d2de12de7a",
+      "bytes": 3252
+    }
+  ],
+  "returnInstructions": "Put the result folder next to this file and drop the whole folder back into the Northwind return folder."
+}

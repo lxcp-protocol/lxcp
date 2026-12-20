@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lxcp.org/schema/0.1/project.json",
+  "title": "Project",
+  "description": "An optional container for grouping and display. Never the unit of work.",
+  "$comment": "NAME: placeholder name 'lxcp', see common.json.",
+  "type": "object",
+  "required": ["id"],
+  "properties": {
+    "id": { "$ref": "common.json#/$defs/id" },
+    "name": { "type": "string", "maxLength": 500 },
+    "customer": { "$ref": "common.json#/$defs/customerRef" },
+    "status": { "type": "string", "enum": ["pending", "open", "completed", "cancelled"] },
+    "subState": { "$ref": "common.json#/$defs/prefixedValue" },
+    "due": { "$ref": "common.json#/$defs/dateTime" },
+    "ext": { "$ref": "common.json#/$defs/ext" }
+  }
+}

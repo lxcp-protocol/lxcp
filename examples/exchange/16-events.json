@@ -1,0 +1,77 @@
+{
+  "title": "Read the event feed from a saved cursor (long poll)",
+  "schemas": { "response": "event-page.json" },
+  "request": {
+    "method": "GET",
+    "url": "https://tms.example.com/lxcp/events?after=ev_cur_0400&wait=25&limit=100",
+    "headers": { "Authorization": "Bearer EXAMPLE-NOT-A-REAL-TOKEN-7d1f" }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json", "lxcp-version": "0.1" },
+    "body": {
+      "events": [
+        {
+          "specversion": "1.0",
+          "id": "ev_0401",
+          "source": "https://tms.example.com/lxcp",
+          "type": "work.offered",
+          "time": "2026-12-20T09:12:00Z",
+          "subject": "wi_456",
+          "datacontenttype": "application/json",
+          "data": { "workItem": "wi_456", "sequence": 1, "status": "assigned", "mode": "offer", "acceptBy": "2026-12-21T12:00:00+01:00", "due": "2027-01-06T17:00:00+01:00", "step": { "kind": "translate" }, "targetLanguage": "de-DE" }
+        },
+        {
+          "specversion": "1.0",
+          "id": "ev_0402",
+          "source": "https://tms.example.com/lxcp",
+          "type": "work.status_changed",
+          "time": "2026-12-20T15:01:10Z",
+          "subject": "wi_456",
+          "datacontenttype": "application/json",
+          "data": { "workItem": "wi_456", "sequence": 2, "from": "assigned", "to": "in_progress", "action": "accepted", "actor": { "kind": "agent", "id": "agent_51", "onBehalfOf": { "kind": "person", "id": "u_789" } } }
+        },
+        {
+          "specversion": "1.0",
+          "id": "ev_0403",
+          "source": "https://tms.example.com/lxcp",
+          "type": "source.changed",
+          "time": "2026-12-20T15:20:00Z",
+          "subject": "wi_456",
+          "datacontenttype": "application/json",
+          "data": { "workItem": "wi_456", "sequence": 3, "segments": [ { "unit": "u3", "segment": "s1" } ] }
+        },
+        {
+          "specversion": "1.0",
+          "id": "ev_0404",
+          "source": "https://tms.example.com/lxcp",
+          "type": "segments.changed",
+          "time": "2026-12-20T15:42:00Z",
+          "subject": "wi_456",
+          "datacontenttype": "application/json",
+          "data": {
+            "workItem": "wi_456",
+            "sequence": 4,
+            "changes": [
+              { "unit": "u1", "segment": "s1", "revision": "r3", "kinds": ["target", "status", "proposal"], "proposal": { "id": "p_1", "status": "accepted" } },
+              { "unit": "u2", "segment": "s1", "revision": "r3", "kinds": ["target", "status", "proposal"], "proposal": { "id": "p_2", "status": "accepted" } }
+            ],
+            "actor": { "kind": "person", "id": "u_789" }
+          }
+        },
+        {
+          "specversion": "1.0",
+          "id": "ev_0405",
+          "source": "https://tms.example.com/lxcp",
+          "type": "work.status_changed",
+          "time": "2026-12-20T15:50:00Z",
+          "subject": "wi_456",
+          "datacontenttype": "application/json",
+          "data": { "workItem": "wi_456", "sequence": 5, "from": "in_progress", "to": "delivered", "action": "submitted", "actor": { "kind": "agent", "id": "agent_51", "onBehalfOf": { "kind": "person", "id": "u_789" } } }
+        }
+      ],
+      "next": "ev_cur_0405"
+    }
+  },
+  "note": "Dedupe on id. Keep next and pass it as after on the next call, even when events is empty."
+}

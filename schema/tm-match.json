@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lxcp.org/schema/0.1/tm-match.json",
+  "title": "Translation memory match (TMX-shaped)",
+  "description": "A candidate translation for one segment. Fields follow TMX tu and tuv attributes and the XLIFF 2.2 Translation Candidates module.",
+  "$comment": "NAME: placeholder name 'lxcp', see common.json.",
+  "type": "object",
+  "required": ["source", "target", "similarity", "type"],
+  "properties": {
+    "id": { "$ref": "common.json#/$defs/id" },
+    "source": { "$ref": "common.json#/$defs/content" },
+    "target": { "$ref": "common.json#/$defs/content" },
+    "sourceLanguage": { "$ref": "common.json#/$defs/languageTag" },
+    "targetLanguage": { "$ref": "common.json#/$defs/languageTag" },
+    "similarity": { "type": "number", "minimum": 0, "maximum": 101, "description": "0 to 100; 101 marks a context (in-context exact) match." },
+    "type": {
+      "description": "XLIFF 2.2 mtc:match type: am assembled, mt machine, icm in-context, idm id-based, tb termbase, tm memory, other.",
+      "type": "string",
+      "enum": ["am", "mt", "icm", "idm", "tb", "tm", "other"]
+    },
+    "origin": { "type": "string", "maxLength": 300, "description": "TM, engine or system name." },
+    "created": { "$ref": "common.json#/$defs/dateTime" },
+    "createdBy": { "type": "string", "maxLength": 200, "description": "TMX creationid." },
+    "changed": { "$ref": "common.json#/$defs/dateTime" },
+    "changedBy": { "type": "string", "maxLength": 200, "description": "TMX changeid." },
+    "usageCount": { "type": "integer", "minimum": 0 },
+    "props": {
+      "description": "TMX prop elements as name to value.",
+      "type": "object",
+      "additionalProperties": { "type": "string", "maxLength": 2000 }
+    },
+    "ext": { "$ref": "common.json#/$defs/ext" }
+  }
+}

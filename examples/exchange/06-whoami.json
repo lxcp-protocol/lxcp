@@ -1,0 +1,28 @@
+{
+  "title": "First call with the credential: who am I",
+  "schemas": { "response": "scope.json" },
+  "request": {
+    "method": "GET",
+    "url": "https://tms.example.com/lxcp/whoami",
+    "headers": { "Authorization": "Bearer EXAMPLE-NOT-A-REAL-TOKEN-7d1f", "lxcp-version": "0.1", "User-Agent": "example-harness/1.4" }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json", "lxcp-version": "0.1" },
+    "body": {
+      "customer": { "id": "cust_123", "name": "Northwind Outdoor" },
+      "role": "translate",
+      "permissions": ["read", "propose", "commit"],
+      "actor": {
+        "kind": "agent",
+        "id": "agent_51",
+        "name": "example-harness",
+        "onBehalfOf": { "kind": "person", "id": "u_789", "name": "Dana Weber" }
+      },
+      "credential": { "id": "cred_abc", "method": "device_code", "label": "Laptop, example-harness" },
+      "expires": "2027-01-19T15:00:00Z",
+      "version": "0.1",
+      "serverTime": "2026-12-20T15:00:00Z"
+    }
+  }
+}

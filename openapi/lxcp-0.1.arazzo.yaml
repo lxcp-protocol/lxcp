@@ -1,0 +1,241 @@
+# NAME: "Localization Exchange and Context Protocol" and "lxcp" are placeholders. Rename by find-and-replace (see README.md).
+# The core workflow: discover, sign in, list work, accept, pull, deliver (with one stale retry), submit, poll events.
+arazzo: 1.0.1
+info:
+  title: Localization Exchange and Context Protocol core workflow
+  version: "0.1"
+  summary: The round trip a worker's client runs against any level 2 server.
+  description: |
+    Two workflows. deviceSignIn reads the card and runs an RFC 8628 device sign-in; a client that already holds an
+    API key or personal token skips it. coreWorkLoop uses a credential to find work, accept it, pull the package,
+    deliver, submit, and follow events. Values in request bodies are illustrative; a real client fills them from
+    the package it pulled.
+sourceDescriptions:
+  - name: lxcp
+    url: ./lxcp-0.1.openapi.yaml
+    type: openapi
+workflows:
+  - workflowId: deviceSignIn
+    summary: Discover the server and obtain a credential by device code.
+    inputs:
+      type: object
+      properties:
+        scope:
+          type: string
+          description: Requested permissions and actor kind, for example "read propose actor:agent".
+    steps:
+      - stepId: readCard
+        description: Read the discovery card. Pick the signIn entry whose method is device_code.
+        operationId: getCard
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          api: $response.body#/api
+          signIn: $response.body#/signIn
+      - stepId: startDeviceSignIn
+        description: Ask for a device code. The client shows user_code and verification_uri to the person.
+        operationId: startDeviceSignIn
+        requestBody:
+          contentType: application/x-www-form-urlencoded
+          payload:
+            client_id: lxcp-public-client
+            scope: $inputs.scope
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          deviceCode: $response.body#/device_code
+          userCode: $response.body#/user_code
+          verificationUri: $response.body#/verification_uri
+          interval: $response.body#/interval
+      - stepId: pollToken
+        description: Poll until the person approves. On slow_down, wait 5 seconds longer. The answer carries one credential per customer the person ticked; run coreWorkLoop once per credential, never mixing them.
+        operationId: pollDeviceToken
+        requestBody:
+          contentType: application/x-www-form-urlencoded
+          payload:
+            grant_type: urn:ietf:params:oauth:grant-type:device_code
+            device_code: $steps.startDeviceSignIn.outputs.deviceCode
+            client_id: lxcp-public-client
+        successCriteria:
+          - condition: $statusCode == 200
+        onFailure:
+          - name: stillWaiting
+            type: retry
+            retryAfter: 5
+            retryLimit: 180
+            criteria:
+              - condition: $statusCode == 400
+        outputs:
+          accessToken: $response.body#/access_token
+          credentials: $response.body#/credentials
+    outputs:
+      api: $steps.readCard.outputs.api
+      accessToken: $steps.pollToken.outputs.accessToken
+      credentials: $steps.pollToken.outputs.credentials
+
+  - workflowId: coreWorkLoop
+    summary: Find work, accept it, pull it, deliver, submit, follow events.
+    inputs:
+      type: object
+      required: [accessToken]
+      properties:
+        accessToken:
+          type: string
+        eventCursor:
+          type: string
+          description: The next value from a previous events call, if any.
+    steps:
+      - stepId: whoami
+        description: Always the first call. Check customer, role and permissions before doing anything else.
+        operationId: whoami
+        parameters:
+          - name: Authorization
+            in: header
+            value: "Bearer {$inputs.accessToken}"
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          customer: $response.body#/customer/id
+          permissions: $response.body#/permissions
+      - stepId: listWork
+        description: List offered and assigned work.
+        operationId: listWorkItems
+        parameters:
+          - name: Authorization
+            in: header
+            value: "Bearer {$inputs.accessToken}"
+          - name: status
+            in: query
+            value: offered,assigned,in_progress
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          workItemId: $response.body#/items/0/id
+          workItemStatus: $response.body#/items/0/status
+      - stepId: accept
+        description: Accept the first item. Skip when it is already in_progress for the caller.
+        operationId: acceptWorkItem
+        parameters:
+          - name: Authorization
+            in: header
+            value: "Bearer {$inputs.accessToken}"
+          - name: workItemId
+            in: path
+            value: $steps.listWork.outputs.workItemId
+        requestBody:
+          contentType: application/json
+          payload:
+            leaseSeconds: 14400
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          leaseExpires: $response.body#/assignment/lease/expires
+      - stepId: pullPackage
+        description: Pull the first page with the context. Repeat with cursor until next is null.
+        operationId: getWorkPackage
+        parameters:
+          - name: Authorization
+            in: header
+            value: "Bearer {$inputs.accessToken}"
+          - name: workItemId
+            in: path
+            value: $steps.listWork.outputs.workItemId
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          firstUnit: $response.body#/units/0/id
+          firstSegment: $response.body#/units/0/segments/0/id
+          firstRevision: $response.body#/units/0/segments/0/revision
+          next: $response.body#/next
+      - stepId: deliver
+        description: Propose a target with its reason, the revision seen, and an idempotency key. A 409 stale answer means the segment changed; re-read it and decide again.
+        operationId: deliverSegments
+        parameters:
+          - name: Authorization
+            in: header
+            value: "Bearer {$inputs.accessToken}"
+          - name: workItemId
+            in: path
+            value: $steps.listWork.outputs.workItemId
+          - name: Idempotency-Key
+            in: header
+            value: 8f14e45f-ceea-467a-a2c3-6a7a1d2c0001
+        requestBody:
+          contentType: application/json
+          payload:
+            mode: propose
+            segments:
+              - unit: $steps.pullPackage.outputs.firstUnit
+                segment: $steps.pullPackage.outputs.firstSegment
+                expectedRevision: $steps.pullPackage.outputs.firstRevision
+                target: Beispieltext
+                reason: Translated with the preferred terms from the package.
+                origin:
+                  kind: llm
+        successCriteria:
+          - condition: $statusCode == 200
+        onFailure:
+          - name: staleBatch
+            type: goto
+            stepId: rereadStale
+            criteria:
+              - condition: $statusCode == 409
+        outputs:
+          receipt: $response.body#/results/0/receipt
+      - stepId: rereadStale
+        description: Re-read only the stale units, then deliver again with a new idempotency key.
+        operationId: getWorkPackage
+        parameters:
+          - name: Authorization
+            in: header
+            value: "Bearer {$inputs.accessToken}"
+          - name: workItemId
+            in: path
+            value: $steps.listWork.outputs.workItemId
+          - name: units
+            in: query
+            value: $steps.pullPackage.outputs.firstUnit
+        successCriteria:
+          - condition: $statusCode == 200
+        onSuccess:
+          - name: deliverAgain
+            type: goto
+            stepId: deliver
+      - stepId: submit
+        description: Say the work item is done. Needs the commit permission; an agent with propose only stops before this step.
+        operationId: submitWorkItem
+        parameters:
+          - name: Authorization
+            in: header
+            value: "Bearer {$inputs.accessToken}"
+          - name: workItemId
+            in: path
+            value: $steps.listWork.outputs.workItemId
+          - name: Idempotency-Key
+            in: header
+            value: 8f14e45f-ceea-467a-a2c3-6a7a1d2c0002
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          status: $response.body#/status
+      - stepId: pollEvents
+        description: Long-poll the feed. Keep next and pass it as after on the next call. Dedupe on event id.
+        operationId: pollEvents
+        parameters:
+          - name: Authorization
+            in: header
+            value: "Bearer {$inputs.accessToken}"
+          - name: after
+            in: query
+            value: $inputs.eventCursor
+          - name: wait
+            in: query
+            value: 25
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          next: $response.body#/next
+    outputs:
+      receipt: $steps.deliver.outputs.receipt
+      status: $steps.submit.outputs.status
+      eventCursor: $steps.pollEvents.outputs.next

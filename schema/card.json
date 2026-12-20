@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lxcp.org/schema/0.1/card.json",
+  "title": "Discovery card",
+  "description": "Served without sign-in at /.well-known/lxcp. At most 8192 bytes as served. Never names a customer, a person or a credential.",
+  "$comment": "NAME: placeholder name 'lxcp', see common.json.",
+  "type": "object",
+  "required": ["versions", "level", "server", "api", "signIn", "capabilities"],
+  "properties": {
+    "versions": {
+      "description": "Protocol versions this server speaks, newest first.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" }
+    },
+    "level": {
+      "description": "Highest conformance level the server claims (0 to 3).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+    },
+    "server": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "maxLength": 200 },
+        "software": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string", "maxLength": 200 },
+            "version": { "type": "string", "maxLength": 64 }
+          }
+        },
+        "contact": { "type": "string", "maxLength": 300, "description": "A support URL or address for the operator." }
+      }
+    },
+    "api": {
+      "description": "Base URL of the HTTP binding. Every HTTP path in the spec is relative to it.",
+      "type": "string",
+      "format": "uri"
+    },
+    "bindings": {
+      "type": "object",
+      "properties": {
+        "mcp": {
+          "type": "object",
+          "required": ["url"],
+          "properties": {
+            "url": { "type": "string", "format": "uri" },
+            "revisions": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "utcp": {
+          "type": "object",
+          "required": ["url"],
+          "properties": { "url": { "type": "string", "format": "uri" } }
+        },
+        "openapi": {
+          "type": "object",
+          "required": ["url"],
+          "properties": { "url": { "type": "string", "format": "uri" } }
+        },
+        "packageFolder": {
+          "type": "object",
+          "properties": {
+            "import": { "type": "boolean" },
+            "export": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "signIn": {
+      "description": "The sign-in menu. The client picks any one method. Every method yields a bearer credential with the same scope shape.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/signInMethod" }
+    },
+    "capabilities": { "$ref": "#/$defs/capabilities" },
+    "extensions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["prefix"],
+        "properties": {
+          "prefix": { "$ref": "common.json#/$defs/prefix" },
+          "spec": { "type": "string", "format": "uri" },
+          "version": { "type": "string", "maxLength": 32 }
+        }
+      }
+    },
+    "links": {
+      "type": "object",
+      "properties": {
+        "docs": { "type": "string", "format": "uri" },
+        "terms": { "type": "string", "format": "uri" },
+        "privacy": { "type": "string", "format": "uri" }
+      }
+    },
+    "ext": { "$ref": "common.json#/$defs/ext" }
+  },
+  "$defs": {
+    "signInMethod": {
+      "type": "object",
+      "required": ["method"],
+      "properties": {
+        "method": {
+          "type": "string",
+          "enum": ["api_key", "personal_token", "device_code", "oauth"]
+        },
+        "label": { "type": "string", "maxLength": 200 },
+        "howToObtain": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "One plain sentence for a person, for api_key: who issues keys."
+        },
+        "createUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "personal_token: the page where a signed-in person creates a token."
+        },
+        "deviceAuthorizationEndpoint": { "type": "string", "format": "uri" },
+        "tokenEndpoint": { "type": "string", "format": "uri" },
+        "clientId": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "device_code and oauth: the public client id any client may use."
+        },
+        "resourceMetadata": {
+          "type": "string",
+          "format": "uri",
+          "description": "oauth: RFC 9728 protected resource metadata URL."
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "method": { "const": "device_code" } } },
+          "then": { "required": ["deviceAuthorizationEndpoint", "tokenEndpoint", "clientId"] }
+        },
+        {
+          "if": { "properties": { "method": { "const": "oauth" } } },
+          "then": { "required": ["resourceMetadata"] }
+        }
+      ]
+    },
+    "capabilities": {
+      "type": "object",
+      "properties": {
+        "claiming": {
+          "type": "object",
+          "properties": {
+            "accept": { "type": "boolean" },
+            "decline": { "type": "boolean" },
+            "lease": { "type": "boolean" }
+          }
+        },
+        "delivery": {
+          "type": "object",
+          "properties": {
+            "segments": { "type": "boolean", "description": "Per-segment delivery is offered." },
+            "fileFormats": {
+              "type": "array",
+              "description": "Media types accepted for file delivery. Empty or absent: no file delivery.",
+              "items": { "type": "string", "maxLength": 200 }
+            },
+            "modes": {
+              "type": "array",
+              "items": { "type": "string", "enum": ["propose", "commit"] }
+            },
+            "maxSegments": { "type": "integer", "minimum": 1 },
+            "submit": { "type": "boolean" }
+          }
+        },
+        "segmentStatus": {
+          "type": "object",
+          "description": "Which neutral values this server can store faithfully.",
+          "properties": {
+            "states": { "type": "array", "items": { "$ref": "common.json#/$defs/segmentState" } },
+            "attention": { "type": "array", "items": { "$ref": "common.json#/$defs/attention" } },
+            "locked": { "type": "boolean" },
+            "excluded": { "type": "boolean" }
+          }
+        },
+        "events": {
+          "type": "object",
+          "properties": {
+            "types": { "type": "array", "items": { "type": "string", "maxLength": 100 } },
+            "maxWaitSeconds": { "type": "integer", "minimum": 0, "maximum": 60 },
+            "retentionDays": { "type": "integer", "minimum": 1 },
+            "webhooks": { "type": "boolean" }
+          }
+        },
+        "receipts": { "type": "boolean" },
+        "stepKinds": {
+          "type": "array",
+          "items": { "$ref": "common.json#/$defs/stepKind" }
+        },
+        "maxPageUnits": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

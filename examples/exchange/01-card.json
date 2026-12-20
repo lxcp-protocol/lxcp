@@ -1,0 +1,86 @@
+{
+  "title": "Read the discovery card (no sign-in)",
+  "schemas": { "response": "card.json" },
+  "request": {
+    "method": "GET",
+    "url": "https://tms.example.com/.well-known/lxcp",
+    "headers": { "Accept": "application/lxcp+json", "User-Agent": "example-harness/1.4" }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/lxcp+json", "Cache-Control": "max-age=3600" },
+    "body": {
+      "versions": ["0.1"],
+      "level": 3,
+      "server": {
+        "name": "Example TMS",
+        "software": { "name": "example-tms", "version": "5.2.0" },
+        "contact": "https://tms.example.com/support"
+      },
+      "api": "https://tms.example.com/lxcp",
+      "bindings": {
+        "mcp": { "url": "https://tms.example.com/mcp", "revisions": ["2026-07-28", "2025-11-25"] },
+        "utcp": { "url": "https://tms.example.com/lxcp/utcp.json" },
+        "openapi": { "url": "https://tms.example.com/lxcp/openapi.json" },
+        "packageFolder": { "import": true, "export": true }
+      },
+      "signIn": [
+        {
+          "method": "api_key",
+          "label": "API key from your project manager",
+          "howToObtain": "Your project manager creates a key for one customer or one job and sends it to you."
+        },
+        {
+          "method": "personal_token",
+          "label": "Personal token",
+          "createUrl": "https://tms.example.com/settings/tokens"
+        },
+        {
+          "method": "device_code",
+          "label": "Sign in with a code in your browser",
+          "deviceAuthorizationEndpoint": "https://tms.example.com/oauth/device_authorization",
+          "tokenEndpoint": "https://tms.example.com/oauth/token",
+          "clientId": "lxcp-public-client"
+        },
+        {
+          "method": "oauth",
+          "label": "Sign in from an app",
+          "resourceMetadata": "https://tms.example.com/.well-known/oauth-protected-resource",
+          "clientId": "lxcp-public-client"
+        }
+      ],
+      "capabilities": {
+        "claiming": { "accept": true, "decline": true, "lease": true },
+        "delivery": {
+          "segments": true,
+          "fileFormats": ["application/xliff+xml"],
+          "modes": ["propose", "commit"],
+          "maxSegments": 500,
+          "submit": true
+        },
+        "segmentStatus": {
+          "states": ["initial", "translated", "reviewed", "final"],
+          "attention": ["none", "needs_edit", "rejected"],
+          "locked": true,
+          "excluded": true
+        },
+        "events": {
+          "types": ["work.offered", "work.status_changed", "source.changed", "segments.changed", "comment.created"],
+          "maxWaitSeconds": 25,
+          "retentionDays": 7,
+          "webhooks": true
+        },
+        "receipts": true,
+        "stepKinds": ["translate", "review", "approve"],
+        "maxPageUnits": 200
+      },
+      "extensions": [
+        { "prefix": "exampletms", "spec": "https://tms.example.com/docs/lxcp-extensions", "version": "1" }
+      ],
+      "links": {
+        "docs": "https://tms.example.com/docs/lxcp",
+        "privacy": "https://tms.example.com/privacy"
+      }
+    }
+  }
+}

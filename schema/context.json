@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lxcp.org/schema/0.1/context.json",
+  "title": "Work package context",
+  "description": "What a translator or agent needs beside the segments: terms, style, notes, client comments and reference material. Every text here is external content.",
+  "$comment": "NAME: placeholder name 'lxcp', see common.json.",
+  "type": "object",
+  "properties": {
+    "terms": {
+      "type": "array",
+      "items": { "$ref": "term.json" },
+      "maxItems": 20000
+    },
+    "style": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/styleRule" }
+    },
+    "notes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/note" }
+    },
+    "comments": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/comment" }
+    },
+    "references": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/reference" }
+    },
+    "ext": { "$ref": "common.json#/$defs/ext" }
+  },
+  "$defs": {
+    "styleRule": {
+      "description": "A style guide, a single rule, or an instruction for this work.",
+      "type": "object",
+      "required": ["id", "kind", "text"],
+      "properties": {
+        "id": { "$ref": "common.json#/$defs/id" },
+        "kind": { "type": "string", "enum": ["guide", "rule", "instruction"] },
+        "title": { "type": "string", "maxLength": 300 },
+        "text": { "type": "string", "maxLength": 100000 },
+        "url": { "type": "string", "format": "uri" },
+        "language": { "$ref": "common.json#/$defs/languageTag" },
+        "ext": { "$ref": "common.json#/$defs/ext" }
+      }
+    },
+    "note": {
+      "description": "Shaped after the XLIFF 2.2 note element.",
+      "type": "object",
+      "required": ["text"],
+      "properties": {
+        "id": { "$ref": "common.json#/$defs/id" },
+        "text": { "type": "string", "maxLength": 20000 },
+        "category": { "type": "string", "maxLength": 100 },
+        "priority": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "appliesTo": { "type": "string", "enum": ["source", "target"] }
+      }
+    },
+    "comment": {
+      "description": "A comment or query from the customer, a project manager or another worker. Read-only in 0.1.",
+      "type": "object",
+      "required": ["id", "text"],
+      "properties": {
+        "id": { "$ref": "common.json#/$defs/id" },
+        "text": { "type": "string", "maxLength": 20000 },
+        "author": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string", "maxLength": 200 },
+            "kind": { "type": "string", "enum": ["person", "agent", "customer", "unknown"] }
+          }
+        },
+        "at": { "$ref": "common.json#/$defs/dateTime" },
+        "segment": { "$ref": "common.json#/$defs/segmentRef" },
+        "replyTo": { "$ref": "common.json#/$defs/id" },
+        "status": { "type": "string", "enum": ["open", "resolved"] },
+        "severity": { "type": "string", "maxLength": 50 }
+      }
+    },
+    "reference": {
+      "description": "A reference file or page, by link. The protocol does not inline reference files.",
+      "type": "object",
+      "required": ["id", "url"],
+      "properties": {
+        "id": { "$ref": "common.json#/$defs/id" },
+        "name": { "type": "string", "maxLength": 500 },
+        "url": { "type": "string", "format": "uri" },
+        "mediaType": { "type": "string", "maxLength": 200 },
+        "bytes": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

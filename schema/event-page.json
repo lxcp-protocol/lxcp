@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lxcp.org/schema/0.1/event-page.json",
+  "title": "Event feed page",
+  "description": "Answer to GET /events. next is always present: pass it as after on the next call, even when events is empty.",
+  "$comment": "NAME: placeholder name 'lxcp', see common.json.",
+  "type": "object",
+  "required": ["events", "next"],
+  "properties": {
+    "events": { "type": "array", "items": { "$ref": "event.json" } },
+    "next": { "type": "string", "minLength": 1, "maxLength": 1024 }
+  }
+}

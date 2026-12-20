@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lxcp.org/schema/0.1/subscription.json",
+  "title": "Webhook subscription",
+  "description": "Optional. A request to push events of the credential's scope to an HTTPS URL. The secret is returned once, on creation.",
+  "$comment": "NAME: placeholder name 'lxcp', see common.json.",
+  "type": "object",
+  "required": ["url"],
+  "properties": {
+    "id": { "$ref": "common.json#/$defs/id", "readOnly": true },
+    "url": { "type": "string", "format": "uri", "pattern": "^https://" },
+    "types": {
+      "description": "Event types to push. Absent means all types the server emits.",
+      "type": "array",
+      "items": { "type": "string", "maxLength": 100 }
+    },
+    "secret": {
+      "description": "Signing secret, returned once on creation, never again. Prefix whsec_ then base64.",
+      "type": "string",
+      "readOnly": true
+    },
+    "created": { "$ref": "common.json#/$defs/dateTime", "readOnly": true },
+    "status": { "type": "string", "enum": ["active", "failing", "disabled"], "readOnly": true }
+  }
+}

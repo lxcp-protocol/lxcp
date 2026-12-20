@@ -1,0 +1,4 @@
+{"id":"u1","file":"file_9","context":"Button hint, settings page","segments":[{"id":"s1","source":"Press <pc id=\"1\">Save</pc> to keep your changes.","target":null,"state":"initial","revision":"r1","termRefs":["t12"]}]}
+{"id":"u2","file":"file_9","segments":[{"id":"s1","source":"The tent fits two people.","target":"Das Zelt passt für zwei Personen.","state":"initial","revision":"r1","origin":{"kind":"mt","detail":"example-mt"},"matches":[{"id":"m1","source":"The tent fits three people.","target":"Das Zelt bietet Platz für drei Personen.","similarity":87,"type":"tm","origin":"Northwind main TM"}],"termRefs":["t13"]}]}
+{"id":"u3","file":"file_9","segments":[{"id":"s1","source":"Do not store the stove inside the tent.","target":null,"state":"initial","revision":"r4","termRefs":["t13"],"commentRefs":["c1"]}]}
+{"id":"u4","file":"file_9","segments":[{"id":"s1","source":"Northwind Outdoor","target":"Northwind Outdoor","state":"final","locked":true,"revision":"r2"}]}

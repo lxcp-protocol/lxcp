@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lxcp.org/schema/0.1/delivery-request.json",
+  "title": "Segment delivery request",
+  "description": "A batch of proposals or committed targets for one work item. All or nothing: if any entry is stale or invalid, nothing is applied. Send an Idempotency-Key header with every delivery.",
+  "$comment": "NAME: placeholder name 'lxcp', see common.json.",
+  "type": "object",
+  "required": ["mode", "segments"],
+  "properties": {
+    "mode": {
+      "description": "propose: the text waits for a decision. commit: the text becomes the target (needs the commit permission).",
+      "type": "string",
+      "enum": ["propose", "commit"]
+    },
+    "segments": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/entry" }
+    },
+    "ext": { "$ref": "common.json#/$defs/ext" }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "required": ["unit", "segment", "expectedRevision", "reason"],
+      "properties": {
+        "unit": { "$ref": "common.json#/$defs/id" },
+        "segment": { "$ref": "common.json#/$defs/id" },
+        "expectedRevision": {
+          "$ref": "common.json#/$defs/revision",
+          "description": "The segment revision the deliverer saw. If the segment changed since, the whole batch is refused as stale."
+        },
+        "target": {
+          "$ref": "common.json#/$defs/content",
+          "description": "Required for propose. For commit, absent means: keep the target and change only status."
+        },
+        "state": {
+          "$ref": "common.json#/$defs/segmentState",
+          "description": "commit only: the state to set. Default: the state the work item's step confirms (translate and edit: translated; review: reviewed; approve: final)."
+        },
+        "attention": {
+          "$ref": "common.json#/$defs/attention",
+          "description": "commit only: for example rejected, when a reviewer sends a segment back."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "Why this text or this change. Shown to the person who decides."
+        },
+        "origin": {
+          "$ref": "common.json#/$defs/origin",
+          "description": "What produced the text, as declared by the client. Recorded in the receipt as declared."
+        },
+        "before": {
+          "$ref": "common.json#/$defs/origin",
+          "description": "Origin of the draft the text was edited from, when a person or agent edited a TM, MT or LLM draft."
+        },
+        "contextRefs": {
+          "type": "array",
+          "items": { "type": "string", "maxLength": 300 },
+          "maxItems": 50,
+          "description": "Ids of terms, matches, style rules or notes that shaped this text."
+        },
+        "acceptsProposal": {
+          "$ref": "common.json#/$defs/id",
+          "description": "commit only: this commit accepts the named pending proposal. Refused when the caller is an agent and the proposal is its own."
+        },
+        "ext": { "$ref": "common.json#/$defs/ext" }
+      }
+    }
+  }
+}

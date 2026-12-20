@@ -1,0 +1,26 @@
+{
+  "title": "Any call without a credential answers 401 and points at the card",
+  "schemas": { "response": "error.json" },
+  "request": {
+    "method": "GET",
+    "url": "https://tms.example.com/lxcp/whoami",
+    "headers": { "User-Agent": "example-harness/1.4" }
+  },
+  "response": {
+    "status": 401,
+    "headers": {
+      "Content-Type": "application/problem+json",
+      "WWW-Authenticate": "Bearer resource_metadata=\"https://tms.example.com/.well-known/oauth-protected-resource\"",
+      "Link": "<https://tms.example.com/.well-known/lxcp>; rel=\"describedby\"",
+      "lxcp-version": "0.1"
+    },
+    "body": {
+      "type": "https://lxcp.org/errors/unauthenticated",
+      "title": "Sign in first",
+      "status": 401,
+      "detail": "No credential was sent. Read the discovery card and use one of its sign-in methods.",
+      "code": "unauthenticated",
+      "retryable": false
+    }
+  }
+}

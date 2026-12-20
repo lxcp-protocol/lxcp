@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lxcp.org/schema/0.1/event-data.json",
+  "title": "Event data per core event type",
+  "$comment": "NAME: placeholder name 'lxcp', see common.json.",
+  "$defs": {
+    "workOffered": {
+      "type": "object",
+      "required": ["workItem", "sequence", "status"],
+      "properties": {
+        "workItem": { "$ref": "common.json#/$defs/id" },
+        "sequence": { "type": "integer", "minimum": 1 },
+        "status": { "type": "string", "enum": ["offered", "assigned"] },
+        "mode": { "type": "string", "enum": ["fixed", "offer", "first_accept", "shared", "open_pool"] },
+        "acceptBy": { "$ref": "common.json#/$defs/dateTime" },
+        "due": { "$ref": "common.json#/$defs/dateTime" },
+        "step": { "$ref": "common.json#/$defs/step" },
+        "targetLanguage": { "$ref": "common.json#/$defs/languageTag" }
+      }
+    },
+    "workStatusChanged": {
+      "type": "object",
+      "required": ["workItem", "sequence", "from", "to", "action"],
+      "properties": {
+        "workItem": { "$ref": "common.json#/$defs/id" },
+        "sequence": { "type": "integer", "minimum": 1 },
+        "from": { "$ref": "common.json#/$defs/workItemStatus" },
+        "to": { "$ref": "common.json#/$defs/workItemStatus" },
+        "action": {
+          "type": "string",
+          "enum": ["offered", "assigned", "accepted", "declined", "lease_expired", "started", "submitted", "completed", "returned", "reopened", "cancelled", "failed", "other"]
+        },
+        "outcome": { "type": "string", "maxLength": 200 },
+        "actor": { "$ref": "common.json#/$defs/actor" },
+        "subState": { "$ref": "common.json#/$defs/prefixedValue" }
+      }
+    },
+    "sourceChanged": {
+      "type": "object",
+      "required": ["workItem", "sequence"],
+      "properties": {
+        "workItem": { "$ref": "common.json#/$defs/id" },
+        "sequence": { "type": "integer", "minimum": 1 },
+        "segments": {
+          "description": "The segments whose source changed. Absent means: any segment may have changed; pull the package again.",
+          "type": "array",
+          "items": { "$ref": "common.json#/$defs/segmentRef" },
+          "maxItems": 1000
+        },
+        "unitsAdded": { "type": "integer", "minimum": 0 },
+        "unitsRemoved": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "segmentsChanged": {
+      "type": "object",
+      "required": ["workItem", "sequence", "changes"],
+      "properties": {
+        "workItem": { "$ref": "common.json#/$defs/id" },
+        "sequence": { "type": "integer", "minimum": 1 },
+        "changes": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "type": "object",
+            "required": ["unit", "segment", "revision", "kinds"],
+            "properties": {
+              "unit": { "$ref": "common.json#/$defs/id" },
+              "segment": { "$ref": "common.json#/$defs/id" },
+              "revision": { "$ref": "common.json#/$defs/revision" },
+              "kinds": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "enum": ["target", "status", "proposal"] }
+              },
+              "proposal": {
+                "type": "object",
+                "required": ["id", "status"],
+                "properties": {
+                  "id": { "$ref": "common.json#/$defs/id" },
+                  "status": { "type": "string", "enum": ["pending", "accepted", "rejected", "superseded", "withdrawn"] }
+                }
+              }
+            }
+          }
+        },
+        "actor": { "$ref": "common.json#/$defs/actor" }
+      }
+    },
+    "workDueChanged": {
+      "type": "object",
+      "required": ["workItem", "sequence"],
+      "properties": {
+        "workItem": { "$ref": "common.json#/$defs/id" },
+        "sequence": { "type": "integer", "minimum": 1 },
+        "due": { "anyOf": [ { "$ref": "common.json#/$defs/dateTime" }, { "type": "null" } ] },
+        "previousDue": { "anyOf": [ { "$ref": "common.json#/$defs/dateTime" }, { "type": "null" } ] }
+      }
+    },
+    "commentCreated": {
+      "type": "object",
+      "required": ["workItem", "sequence", "comment"],
+      "properties": {
+        "workItem": { "$ref": "common.json#/$defs/id" },
+        "sequence": { "type": "integer", "minimum": 1 },
+        "comment": { "$ref": "common.json#/$defs/id" },
+        "segment": { "$ref": "common.json#/$defs/segmentRef" }
+      }
+    },
+    "qaCompleted": {
+      "type": "object",
+      "required": ["workItem", "sequence"],
+      "properties": {
+        "workItem": { "$ref": "common.json#/$defs/id" },
+        "sequence": { "type": "integer", "minimum": 1 },
+        "issueCount": { "type": "integer", "minimum": 0 },
+        "bySeverity": {
+          "type": "object",
+          "properties": {
+            "neutral": { "type": "integer", "minimum": 0 },
+            "minor": { "type": "integer", "minimum": 0 },
+            "major": { "type": "integer", "minimum": 0 },
+            "critical": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "report": { "type": "string", "format": "uri" }
+      }
+    }
+  }
+}

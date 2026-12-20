@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lxcp.org/schema/0.1/work-list.json",
+  "title": "Work list page",
+  "$comment": "NAME: placeholder name 'lxcp', see common.json.",
+  "type": "object",
+  "required": ["items"],
+  "properties": {
+    "items": { "type": "array", "items": { "$ref": "work-item.json" } },
+    "next": { "$ref": "common.json#/$defs/cursor" },
+    "externalContent": { "$ref": "common.json#/$defs/externalContent" }
+  }
+}

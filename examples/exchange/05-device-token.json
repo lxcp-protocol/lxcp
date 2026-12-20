@@ -1,0 +1,41 @@
+{
+  "title": "Poll again after approval: the credential arrives",
+  "schemas": { "response": "oauth.json#/$defs/tokenResponse" },
+  "request": {
+    "method": "POST",
+    "url": "https://tms.example.com/oauth/token",
+    "headers": { "Content-Type": "application/x-www-form-urlencoded" },
+    "form": {
+      "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+      "device_code": "GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS",
+      "client_id": "lxcp-public-client"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json", "Cache-Control": "no-store" },
+    "body": {
+      "access_token": "EXAMPLE-NOT-A-REAL-TOKEN-7d1f",
+      "token_type": "Bearer",
+      "expires_in": 2592000,
+      "scope": "read propose commit actor:agent",
+      "credentials": [
+        {
+          "customer": { "id": "cust_123", "name": "Northwind Outdoor" },
+          "access_token": "EXAMPLE-NOT-A-REAL-TOKEN-7d1f",
+          "token_type": "Bearer",
+          "expires_in": 2592000,
+          "credentialId": "cred_abc"
+        },
+        {
+          "customer": { "id": "cust_456", "name": "Fabrikam Furniture" },
+          "access_token": "EXAMPLE-NOT-A-REAL-TOKEN-91c2",
+          "token_type": "Bearer",
+          "expires_in": 2592000,
+          "credentialId": "cred_def"
+        }
+      ]
+    }
+  },
+  "note": "The person ticked two customers on one approval page, so two credentials come back, each scoped to exactly one customer. access_token repeats the first one for plain RFC 8628 clients. The client stores each credential under its customer in the operating system's credential store, never in the working folder, and never uses one customer's credential for the other's work."
+}

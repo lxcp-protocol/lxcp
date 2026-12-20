@@ -1,0 +1,50 @@
+{
+  "title": "Commit two targets; one segment's source changed meanwhile, so the whole batch is refused",
+  "schemas": { "request": "delivery-request.json", "response": "error.json" },
+  "request": {
+    "method": "POST",
+    "url": "https://tms.example.com/lxcp/work-items/wi_456/deliveries",
+    "headers": {
+      "Authorization": "Bearer EXAMPLE-NOT-A-REAL-TOKEN-7d1f",
+      "Content-Type": "application/json",
+      "Idempotency-Key": "8f14e45f-ceea-467a-a2c3-6a7a1d2c0003",
+      "lxcp-session": "sess_2026-12-20_a"
+    },
+    "body": {
+      "mode": "commit",
+      "segments": [
+        {
+          "unit": "u3",
+          "segment": "s1",
+          "expectedRevision": "r4",
+          "target": "Bewahren Sie den Kocher nicht im Zelt auf.",
+          "reason": "Short and direct, as the customer asked (c1); uses Zelt (t13).",
+          "origin": { "kind": "human" },
+          "contextRefs": ["comment:c1", "term:t13"]
+        },
+        {
+          "unit": "u4",
+          "segment": "s1",
+          "expectedRevision": "r2",
+          "target": "Northwind Outdoor",
+          "reason": "Brand name stays in English.",
+          "origin": { "kind": "copy" }
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": { "Content-Type": "application/problem+json", "lxcp-version": "0.1" },
+    "body": {
+      "type": "https://lxcp.org/errors/stale",
+      "title": "Some segments changed since you read them",
+      "status": 409,
+      "detail": "Nothing was applied. Re-read the listed units and send a new delivery.",
+      "code": "stale",
+      "retryable": false,
+      "stale": [ { "unit": "u3", "segment": "s1", "currentRevision": "r5" } ]
+    }
+  },
+  "note": "The second entry targets a locked segment and would also have been refused; the server reports staleness first. Either way nothing is applied. The client must not copy r5 into a new request without re-reading the segment."
+}

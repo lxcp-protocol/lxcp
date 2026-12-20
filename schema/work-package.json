@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lxcp.org/schema/0.1/work-package.json",
+  "title": "Work package page",
+  "description": "What a worker pulls: units with segments, and on the first page the context. Paged by units.",
+  "$comment": "NAME: placeholder name 'lxcp', see common.json.",
+  "type": "object",
+  "required": ["workItem", "units"],
+  "properties": {
+    "workItem": { "$ref": "work-item.json" },
+    "context": {
+      "$ref": "context.json",
+      "description": "Present on the first page (a request with neither cursor nor units). Absent otherwise."
+    },
+    "units": {
+      "type": "array",
+      "items": { "$ref": "unit.json" }
+    },
+    "next": { "$ref": "common.json#/$defs/cursor" },
+    "externalContent": { "$ref": "common.json#/$defs/externalContent" },
+    "ext": { "$ref": "common.json#/$defs/ext" }
+  }
+}

@@ -1,0 +1,3 @@
+{"unit":"u1","segment":"s1","expectedRevision":"r1","target":"Klicken Sie auf <pc id=\"1\">Speichern</pc>, um Ihre Änderungen zu behalten.","reason":"Uses the preferred term Speichern (t12) and the formal Sie (sg1).","origin":{"kind":"human"},"contextRefs":["term:t12","style:sg1"]}
+{"unit":"u2","segment":"s1","expectedRevision":"r1","target":"Das Zelt bietet Platz für zwei Personen.","reason":"Edited the MT draft to follow the 87% TM match.","origin":{"kind":"human"},"before":{"kind":"mt","detail":"example-mt"},"contextRefs":["match:m1"]}
+{"unit":"u3","segment":"s1","expectedRevision":"r4","target":"Bewahren Sie den Kocher nicht im Zelt auf.","reason":"Short and direct, as the customer asked (c1).","origin":{"kind":"human"},"contextRefs":["comment:c1","term:t13"]}

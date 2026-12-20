@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lxcp.org/schema/0.1/work-item.json",
+  "title": "Work item",
+  "description": "The unit of work: one scope, one target language, one step.",
+  "$comment": "NAME: placeholder name 'lxcp', see common.json.",
+  "type": "object",
+  "required": ["id", "customer", "sourceLanguage", "targetLanguage", "step", "scope", "status"],
+  "properties": {
+    "id": { "$ref": "common.json#/$defs/id" },
+    "title": { "type": "string", "maxLength": 500 },
+    "customer": { "$ref": "common.json#/$defs/customerRef" },
+    "project": { "$ref": "project.json" },
+    "sourceLanguage": { "$ref": "common.json#/$defs/languageTag" },
+    "targetLanguage": { "$ref": "common.json#/$defs/languageTag" },
+    "step": { "$ref": "common.json#/$defs/step" },
+    "scope": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/selector" }
+    },
+    "status": { "$ref": "common.json#/$defs/workItemStatus" },
+    "outcome": {
+      "description": "Only with status completed: done (default), returned (sent back to an earlier step), or a prefixed vendor outcome.",
+      "type": "string",
+      "anyOf": [
+        { "enum": ["done", "returned"] },
+        { "$ref": "common.json#/$defs/prefixedValue" }
+      ]
+    },
+    "subState": { "$ref": "common.json#/$defs/prefixedValue" },
+    "assignment": { "$ref": "assignment.json" },
+    "due": { "$ref": "common.json#/$defs/dateTime" },
+    "wordCount": { "type": "integer", "minimum": 0 },
+    "segmentCount": { "type": "integer", "minimum": 0 },
+    "progress": {
+      "type": "object",
+      "description": "Segment counts by neutral state.",
+      "properties": {
+        "initial": { "type": "integer", "minimum": 0 },
+        "translated": { "type": "integer", "minimum": 0 },
+        "reviewed": { "type": "integer", "minimum": 0 },
+        "final": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "previous": { "$ref": "common.json#/$defs/id", "description": "Work item of the earlier step, if the server exposes it." },
+    "next": { "$ref": "common.json#/$defs/id", "description": "Work item of the later step, if the server exposes it." },
+    "openLink": { "type": "string", "format": "uri" },
+    "updated": { "$ref": "common.json#/$defs/dateTime" },
+    "ext": { "$ref": "common.json#/$defs/ext" }
+  },
+  "$defs": {
+    "selector": {
+      "description": "One part of a work item's scope.",
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["file", "document", "segmentRange", "strings", "query"] },
+        "id": { "$ref": "common.json#/$defs/id", "description": "file or document: its id." },
+        "name": { "type": "string", "maxLength": 1000, "description": "file or document: display name or path." },
+        "from": { "$ref": "common.json#/$defs/segmentRef" },
+        "to": { "$ref": "common.json#/$defs/segmentRef" },
+        "ids": {
+          "type": "array",
+          "items": { "$ref": "common.json#/$defs/id" },
+          "maxItems": 10000
+        },
+        "query": { "type": "string", "maxLength": 2000 },
+        "syntax": { "$ref": "common.json#/$defs/prefixedValue", "description": "query: whose query language, for example weblate:search." }
+      },
+      "allOf": [
+        { "if": { "properties": { "kind": { "const": "segmentRange" } } }, "then": { "required": ["from", "to"] } },
+        { "if": { "properties": { "kind": { "const": "strings" } } }, "then": { "required": ["ids"] } },
+        { "if": { "properties": { "kind": { "const": "query" } } }, "then": { "required": ["query"] } },
+        { "if": { "properties": { "kind": { "enum": ["file", "document"] } } }, "then": { "required": ["id"] } }
+      ]
+    }
+  }
+}

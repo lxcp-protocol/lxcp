@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lxcp.org/schema/0.1/receipt.json",
+  "title": "Provenance receipt",
+  "description": "One record per proposed or committed target change: what produced the text and who or what put it there.",
+  "$comment": "NAME: placeholder name 'lxcp', see common.json.",
+  "type": "object",
+  "required": ["id", "segment", "origin", "actor", "at"],
+  "properties": {
+    "id": { "$ref": "common.json#/$defs/id" },
+    "segment": {
+      "type": "object",
+      "required": ["workItem", "unit", "segment"],
+      "properties": {
+        "workItem": { "$ref": "common.json#/$defs/id" },
+        "unit": { "$ref": "common.json#/$defs/id" },
+        "segment": { "$ref": "common.json#/$defs/id" }
+      }
+    },
+    "mode": { "type": "string", "enum": ["proposed", "committed"] },
+    "revision": { "$ref": "common.json#/$defs/revision", "description": "Segment revision after this change." },
+    "delivery": { "$ref": "common.json#/$defs/id" },
+    "proposal": { "$ref": "common.json#/$defs/id" },
+    "targetSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the UTF-8 target content as stored." },
+    "origin": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": { "$ref": "common.json#/$defs/originKind" },
+        "detail": { "type": "string", "maxLength": 500 },
+        "model": { "type": "string", "maxLength": 200 },
+        "score": { "type": "number", "minimum": 0, "maximum": 101 },
+        "matchType": { "type": "string", "maxLength": 64 },
+        "declaredBy": {
+          "type": "string",
+          "enum": ["client", "server"],
+          "description": "client: the deliverer stated it and the server did not verify it. server: the server produced or verified it."
+        }
+      }
+    },
+    "before": { "$ref": "common.json#/$defs/origin" },
+    "actor": { "$ref": "common.json#/$defs/actor" },
+    "credential": { "$ref": "common.json#/$defs/id" },
+    "session": { "type": "string", "maxLength": 200 },
+    "step": { "$ref": "common.json#/$defs/step" },
+    "at": { "$ref": "common.json#/$defs/dateTime" },
+    "reason": { "type": "string", "maxLength": 2000 },
+    "contextRefs": {
+      "type": "array",
+      "items": { "type": "string", "maxLength": 300 },
+      "maxItems": 50
+    },
+    "ext": { "$ref": "common.json#/$defs/ext" }
+  },
+  "$defs": {
+    "page": {
+      "description": "Answer to GET /receipts, newest first.",
+      "type": "object",
+      "required": ["items"],
+      "properties": {
+        "items": { "type": "array", "items": { "$ref": "#" } },
+        "next": { "$ref": "common.json#/$defs/cursor" }
+      }
+    }
+  }
+}

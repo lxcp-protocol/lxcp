@@ -1,0 +1,51 @@
+{
+  "title": "Propose two targets, each with a reason, the revision seen and an idempotency key",
+  "schemas": { "request": "delivery-request.json", "response": "delivery-response.json" },
+  "request": {
+    "method": "POST",
+    "url": "https://tms.example.com/lxcp/work-items/wi_456/deliveries",
+    "headers": {
+      "Authorization": "Bearer EXAMPLE-NOT-A-REAL-TOKEN-7d1f",
+      "Content-Type": "application/json",
+      "Idempotency-Key": "8f14e45f-ceea-467a-a2c3-6a7a1d2c0001",
+      "lxcp-session": "sess_2026-12-20_a"
+    },
+    "body": {
+      "mode": "propose",
+      "segments": [
+        {
+          "unit": "u1",
+          "segment": "s1",
+          "expectedRevision": "r1",
+          "target": "Klicken Sie auf <pc id=\"1\">Speichern</pc>, um Ihre Änderungen zu behalten.",
+          "reason": "Uses the preferred term Speichern (t12) and the formal Sie (sg1).",
+          "origin": { "kind": "llm", "model": "example-model-2026-10" },
+          "contextRefs": ["term:t12", "style:sg1"]
+        },
+        {
+          "unit": "u2",
+          "segment": "s1",
+          "expectedRevision": "r1",
+          "target": "Das Zelt bietet Platz für zwei Personen.",
+          "reason": "Edited the MT draft to follow the wording of the 87% TM match.",
+          "origin": { "kind": "llm", "model": "example-model-2026-10" },
+          "before": { "kind": "mt", "detail": "example-mt" },
+          "contextRefs": ["match:m1", "term:t13"]
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json", "lxcp-version": "0.1" },
+    "body": {
+      "delivery": "dlv_901",
+      "workItem": "wi_456",
+      "mode": "propose",
+      "results": [
+        { "unit": "u1", "segment": "s1", "outcome": "proposed", "revision": "r2", "state": "initial", "proposal": "p_1", "receipt": "rc_1001" },
+        { "unit": "u2", "segment": "s1", "outcome": "proposed", "revision": "r2", "state": "initial", "proposal": "p_2", "receipt": "rc_1002" }
+      ]
+    }
+  }
+}

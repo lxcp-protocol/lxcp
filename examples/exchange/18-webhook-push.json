@@ -1,0 +1,32 @@
+{
+  "title": "A signed webhook push (optional). Also a test vector for signature checks.",
+  "schemas": { "request": "event.json" },
+  "request": {
+    "method": "POST",
+    "url": "https://hooks.example.net/lxcp-events",
+    "headers": {
+      "Content-Type": "application/cloudevents+json",
+      "webhook-id": "ev_0405",
+      "webhook-timestamp": "1797781805",
+      "webhook-signature": "v1,khfiCKBrHHC2tzta+6NMuosi9YQoBbX3oXugKcxrEXQ="
+    },
+    "rawBody": "{\"specversion\":\"1.0\",\"id\":\"ev_0405\",\"source\":\"https://tms.example.com/lxcp\",\"type\":\"work.status_changed\",\"time\":\"2026-12-20T15:50:00Z\",\"subject\":\"wi_456\",\"datacontenttype\":\"application/json\",\"data\":{\"workItem\":\"wi_456\",\"sequence\":5,\"from\":\"in_progress\",\"to\":\"delivered\",\"action\":\"submitted\"}}",
+    "body": {
+      "specversion": "1.0",
+      "id": "ev_0405",
+      "source": "https://tms.example.com/lxcp",
+      "type": "work.status_changed",
+      "time": "2026-12-20T15:50:00Z",
+      "subject": "wi_456",
+      "datacontenttype": "application/json",
+      "data": { "workItem": "wi_456", "sequence": 5, "from": "in_progress", "to": "delivered", "action": "submitted" }
+    }
+  },
+  "response": { "status": 204 },
+  "testVector": {
+    "secret": "whsec_ZXhhbXBsZS13ZWJob29rLXNlY3JldC0zMi1ieXRlcyE=",
+    "signedContent": "<webhook-id>.<webhook-timestamp>.<rawBody>",
+    "algorithm": "HMAC-SHA256 keyed with base64-decode(secret without whsec_), output base64, header value v1,<signature>",
+    "note": "The signature is over the raw bytes received, not a re-serialized body. This secret is for tests only."
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "title": "Commit the corrected target with the new revision and a new idempotency key",
+  "schemas": { "request": "delivery-request.json", "response": "delivery-response.json" },
+  "request": {
+    "method": "POST",
+    "url": "https://tms.example.com/lxcp/work-items/wi_456/deliveries",
+    "headers": {
+      "Authorization": "Bearer EXAMPLE-NOT-A-REAL-TOKEN-7d1f",
+      "Content-Type": "application/json",
+      "Idempotency-Key": "8f14e45f-ceea-467a-a2c3-6a7a1d2c0004",
+      "lxcp-session": "sess_2026-12-20_a"
+    },
+    "body": {
+      "mode": "commit",
+      "segments": [
+        {
+          "unit": "u3",
+          "segment": "s1",
+          "expectedRevision": "r5",
+          "target": "Bewahren Sie den Kocher niemals im Zelt auf.",
+          "reason": "Source changed from 'Do not' to 'Never'; short and direct as asked in c1.",
+          "origin": { "kind": "human" },
+          "contextRefs": ["comment:c1", "term:t13"]
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json", "lxcp-version": "0.1" },
+    "body": {
+      "delivery": "dlv_903",
+      "workItem": "wi_456",
+      "mode": "commit",
+      "results": [
+        { "unit": "u3", "segment": "s1", "outcome": "committed", "revision": "r6", "state": "translated", "attention": "none", "receipt": "rc_1004" }
+      ]
+    }
+  }
+}

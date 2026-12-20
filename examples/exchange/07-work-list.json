@@ -1,0 +1,43 @@
+{
+  "title": "List offered and assigned work",
+  "schemas": { "response": "work-list.json" },
+  "request": {
+    "method": "GET",
+    "url": "https://tms.example.com/lxcp/work-items?status=offered,assigned,in_progress&limit=20",
+    "headers": { "Authorization": "Bearer EXAMPLE-NOT-A-REAL-TOKEN-7d1f" }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json", "lxcp-version": "0.1" },
+    "body": {
+      "items": [
+        {
+          "id": "wi_456",
+          "title": "Product guide, German",
+          "customer": { "id": "cust_123", "name": "Northwind Outdoor" },
+          "project": { "id": "prj_77", "name": "Spring catalogue 2027", "status": "open", "due": "2027-01-08T17:00:00+01:00" },
+          "sourceLanguage": "en-US",
+          "targetLanguage": "de-DE",
+          "step": { "kind": "translate", "order": 1, "id": "step_tr", "label": "Translation" },
+          "scope": [ { "kind": "file", "id": "file_9", "name": "product-guide.docx" } ],
+          "status": "assigned",
+          "subState": "exampletms:NEW",
+          "assignment": {
+            "holder": { "kind": "person", "id": "u_789", "name": "Dana Weber", "isYou": true },
+            "mode": "offer",
+            "acceptBy": "2026-12-21T12:00:00+01:00"
+          },
+          "due": "2027-01-06T17:00:00+01:00",
+          "wordCount": 1840,
+          "segmentCount": 4,
+          "progress": { "initial": 3, "translated": 0, "reviewed": 0, "final": 1 },
+          "next": "wi_457",
+          "openLink": "https://tms.example.com/.well-known/lxcp?workItem=wi_456",
+          "updated": "2026-12-20T09:12:00Z"
+        }
+      ],
+      "next": null,
+      "externalContent": ["/items/*/title", "/items/*/project/name", "/items/*/scope/*/name"]
+    }
+  }
+}

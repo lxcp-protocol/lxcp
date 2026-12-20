@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lxcp.org/schema/0.1/event.json",
+  "title": "Event (CloudEvents 1.0 structured JSON)",
+  "description": "One event. Delivered at least once, possibly out of order. Receivers dedupe on id. Payloads carry ids and statuses, never content.",
+  "$comment": "NAME: placeholder name 'lxcp', see common.json.",
+  "type": "object",
+  "required": ["specversion", "id", "source", "type", "time", "subject", "data"],
+  "properties": {
+    "specversion": { "const": "1.0" },
+    "id": { "$ref": "common.json#/$defs/id" },
+    "source": { "type": "string", "format": "uri-reference", "description": "The server's api base URL." },
+    "type": {
+      "description": "A core type, or an extension type that starts with its prefix and a dot.",
+      "type": "string",
+      "anyOf": [
+        { "enum": ["work.offered", "work.status_changed", "source.changed", "segments.changed", "work.due_changed", "comment.created", "qa.completed"] },
+        { "pattern": "^[a-z][a-z0-9.-]{1,62}\\.[a-z][a-z0-9_.]*$" }
+      ]
+    },
+    "time": { "$ref": "common.json#/$defs/dateTime" },
+    "subject": { "$ref": "common.json#/$defs/id", "description": "The work item id." },
+    "datacontenttype": { "const": "application/json" },
+    "dataschema": { "type": "string", "format": "uri" },
+    "data": { "type": "object" }
+  },
+  "allOf": [
+    { "if": { "properties": { "type": { "const": "work.offered" } } }, "then": { "properties": { "data": { "$ref": "event-data.json#/$defs/workOffered" } } } },
+    { "if": { "properties": { "type": { "const": "work.status_changed" } } }, "then": { "properties": { "data": { "$ref": "event-data.json#/$defs/workStatusChanged" } } } },
+    { "if": { "properties": { "type": { "const": "source.changed" } } }, "then": { "properties": { "data": { "$ref": "event-data.json#/$defs/sourceChanged" } } } },
+    { "if": { "properties": { "type": { "const": "segments.changed" } } }, "then": { "properties": { "data": { "$ref": "event-data.json#/$defs/segmentsChanged" } } } },
+    { "if": { "properties": { "type": { "const": "work.due_changed" } } }, "then": { "properties": { "data": { "$ref": "event-data.json#/$defs/workDueChanged" } } } },
+    { "if": { "properties": { "type": { "const": "comment.created" } } }, "then": { "properties": { "data": { "$ref": "event-data.json#/$defs/commentCreated" } } } },
+    { "if": { "properties": { "type": { "const": "qa.completed" } } }, "then": { "properties": { "data": { "$ref": "event-data.json#/$defs/qaCompleted" } } } }
+  ]
+}

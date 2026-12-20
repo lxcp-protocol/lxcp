@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lxcp.org/schema/0.1/assignment.json",
+  "title": "Assignment",
+  "description": "Who holds a work item, how it was given, and until when.",
+  "$comment": "NAME: placeholder name 'lxcp', see common.json.",
+  "type": "object",
+  "required": ["mode"],
+  "properties": {
+    "holder": {
+      "description": "Absent while nobody holds the work item (offered to a pool or first-accept group).",
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["person", "team", "company", "agent", "pool"] },
+        "id": { "$ref": "common.json#/$defs/id" },
+        "name": { "type": "string", "maxLength": 200 },
+        "isYou": { "type": "boolean", "description": "True when the holder is the caller's own actor or the caller's team or company." }
+      }
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["fixed", "offer", "first_accept", "shared", "open_pool"]
+    },
+    "acceptBy": { "$ref": "common.json#/$defs/dateTime" },
+    "acceptedAt": { "$ref": "common.json#/$defs/dateTime" },
+    "lease": { "$ref": "#/$defs/lease" },
+    "ext": { "$ref": "common.json#/$defs/ext" }
+  },
+  "$defs": {
+    "lease": {
+      "description": "A time-limited hold. If it expires without renewal the server may give the work item to someone else.",
+      "type": "object",
+      "required": ["expires"],
+      "properties": {
+        "expires": { "$ref": "common.json#/$defs/dateTime" },
+        "renewable": { "type": "boolean" },
+        "maxSeconds": { "type": "integer", "minimum": 60 }
+      }
+    }
+  }
+}

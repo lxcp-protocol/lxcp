@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lxcp.org/schema/0.1/unit.json",
+  "title": "Unit",
+  "description": "A translation unit with its segments, aligned with an XLIFF 2.2 unit.",
+  "$comment": "NAME: placeholder name 'lxcp', see common.json.",
+  "type": "object",
+  "required": ["id", "segments"],
+  "properties": {
+    "id": { "$ref": "common.json#/$defs/id" },
+    "file": { "$ref": "common.json#/$defs/id", "description": "Id of the file or document the unit belongs to, matching a scope selector." },
+    "name": { "type": "string", "maxLength": 1000, "description": "Resource key or other name, for string-based content." },
+    "context": { "type": "string", "maxLength": 4000, "description": "Short context for the translator, such as where the string appears." },
+    "notes": {
+      "type": "array",
+      "items": { "$ref": "context.json#/$defs/note" }
+    },
+    "originalData": {
+      "description": "Native code for inline codes, keyed by dataRef id, as XLIFF originalData.",
+      "type": "object",
+      "additionalProperties": { "type": "string", "maxLength": 10000 }
+    },
+    "segments": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "segment.json" }
+    },
+    "ext": { "$ref": "common.json#/$defs/ext" }
+  }
+}

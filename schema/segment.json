@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lxcp.org/schema/0.1/segment.json",
+  "title": "Segment",
+  "description": "One segment, aligned with an XLIFF 2.2 segment. Status is XLIFF 2.2 state plus flags. Origin is never a status; it lives in provenance.",
+  "$comment": "NAME: placeholder name 'lxcp', see common.json.",
+  "type": "object",
+  "required": ["id", "source", "state", "revision"],
+  "properties": {
+    "id": { "$ref": "common.json#/$defs/id" },
+    "source": { "$ref": "common.json#/$defs/content" },
+    "target": {
+      "description": "Current target. Null or absent means no target.",
+      "anyOf": [ { "$ref": "common.json#/$defs/content" }, { "type": "null" } ]
+    },
+    "state": { "$ref": "common.json#/$defs/segmentState" },
+    "attention": { "$ref": "common.json#/$defs/attention" },
+    "locked": { "type": "boolean", "default": false },
+    "excluded": { "type": "boolean", "default": false },
+    "confirmedStep": { "$ref": "common.json#/$defs/step" },
+    "subState": { "$ref": "common.json#/$defs/prefixedValue" },
+    "revision": { "$ref": "common.json#/$defs/revision" },
+    "origin": { "$ref": "common.json#/$defs/origin", "description": "Origin of the current target, when known. Informational; the receipt is the record." },
+    "maxLength": { "type": "integer", "minimum": 1, "description": "Maximum target length in characters, when the server enforces one." },
+    "matches": {
+      "type": "array",
+      "items": { "$ref": "tm-match.json" },
+      "maxItems": 50
+    },
+    "termRefs": {
+      "description": "Ids of entries in the package's terms list that occur in this segment.",
+      "type": "array",
+      "items": { "$ref": "common.json#/$defs/id" }
+    },
+    "proposals": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/proposal" }
+    },
+    "commentRefs": {
+      "type": "array",
+      "items": { "$ref": "common.json#/$defs/id" }
+    },
+    "ext": { "$ref": "common.json#/$defs/ext" }
+  },
+  "$defs": {
+    "proposal": {
+      "description": "A proposed target waiting for, or past, a decision.",
+      "type": "object",
+      "required": ["id", "target", "status", "actor", "at"],
+      "properties": {
+        "id": { "$ref": "common.json#/$defs/id" },
+        "target": { "$ref": "common.json#/$defs/content" },
+        "reason": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected", "superseded", "withdrawn"] },
+        "actor": { "$ref": "common.json#/$defs/actor" },
+        "at": { "$ref": "common.json#/$defs/dateTime" },
+        "decidedBy": { "$ref": "common.json#/$defs/actor" },
+        "decidedAt": { "$ref": "common.json#/$defs/dateTime" },
+        "receipt": { "$ref": "common.json#/$defs/id" }
+      }
+    }
+  }
+}

@@ -1,0 +1,104 @@
+# Localization Exchange and Context Protocol
+
+> **NAME note.** Name chosen 2026-12-20: LXCP, Localization Exchange and Context Protocol. Home: lxcp.org.
+> Every occurrence is driven from four places: the NAME note at the top of each file, the JSON Schema `$id` base
+> `https://lxcp.org/schema/0.1/`, the media type `application/lxcp+json`, and the well-known path
+> `/.well-known/lxcp`. To rename, find and replace the full name and `lxcp` in any letter case (`lxcp`, `LXCP`,
+> including file names such as `lxcp-0.1.md`, `lxcp-manifest.json`, `lxcp-result.json`), and the domain `lxcp.org`.
+
+**Status: 0.1 draft (2026-12-20).** Not stable. Anything may change before 1.0.
+
+## What it is
+
+An open protocol for the live exchange of translation work between a translation management system (TMS) or
+CAT server and any tool that does the work: a translator's CAT tool, an agent harness, a script, a dashboard.
+
+File formats for translation (XLIFF, TMX, TBX) are standard. The conversation around them is not. Every vendor
+has its own API and, lately, its own MCP server, and most of them are reachable only by administrators. This
+protocol covers that one missing layer:
+
+- **find the server** (a small discovery card at a well-known URL),
+- **sign in** (a menu: API key, personal token, device code, OAuth), always ending in the same scope: one
+  customer, optionally one work item, a role, and permissions to read, propose or commit,
+- **find my work** (a work list, offers, accept, decline, lease),
+- **pull the work** (segments aligned with XLIFF 2.2, terms shaped like TBX, TM matches shaped like TMX, style,
+  notes, comments),
+- **deliver** (per segment or as a returned bilingual file; stale writes refused whole; safe retries),
+- **hear about changes** (CloudEvents, a mandatory polling feed, optional signed webhooks),
+- **record who or what produced each text** (a provenance receipt),
+- with **safety rules** every implementer follows: client text is data, never instructions; an agent never
+  accepts its own proposal; one credential never mixes customers.
+
+It is plain HTTPS and JSON, described in OpenAPI 3.1 with an Arazzo workflow. Bindings map the same operations to
+MCP tools, a UTCP manual, a command line, and a plain folder of files.
+
+It does not standardize workflows, QA taxonomies, TM policy, pricing or how tools learn. Those are where tools
+compete.
+
+## Who it is for
+
+- **Translators and agent builders** who run their own tools and want to pull work and deliver back without
+  downloading and uploading files by hand.
+- **Small agencies** with their own pipelines.
+- **CAT tool makers**, open source and commercial, who want one connector instead of one per TMS.
+- **TMS makers** who want any harness or agent to work with them without a custom integration.
+- **Adapter authors** who make an existing product speak the protocol from the outside.
+
+## Adoption levels
+
+| Level | What an implementer does | Who it suits |
+|---|---|---|
+| 0 | Package folder: the work package and the result as files with a manifest | Tools with no API, desktop CAT tools, watched folders |
+| 1 | Read: discovery card, sign-in, work list, work package | Dashboards, reporting, simple agents |
+| 2 | Write: accept and decline, deliver, submit, events | Full harness and agent support |
+| 3 | Provenance receipts and the safety rules, verified by the conformance suite | The "compatible" mark |
+
+## What is in this folder
+
+| Path | Contents |
+|---|---|
+| `spec/lxcp-0.1.md` | The normative specification. |
+| `schema/` | JSON Schema 2020-12 for every object: the source of truth for shapes. |
+| `openapi/lxcp-0.1.openapi.yaml` | The HTTP binding (OpenAPI 3.1). |
+| `openapi/lxcp-0.1.arazzo.yaml` | The core workflow: discover, sign in, list work, accept, pull, deliver, submit, poll events (Arazzo 1.0.1). |
+| `bindings/` | MCP, UTCP, command line, and the level 0 package folder. |
+| `mappings/` | XLIFF 2.2, TBX and TMX, and vendor status and object mappings from public documentation. |
+| `examples/exchange/` | A full worked exchange as request and response pairs, from the card to the receipt. |
+| `examples/package-folder/` | A level 0 package folder with a result. |
+| `conformance/README.md` | The test list per level, for servers and clients. |
+| `extensions/REGISTRY.md` | Reserved and assigned extension prefixes. |
+| `OPEN-QUESTIONS.md` | Everything undecided, with recommended answers. |
+| `tools/check.py` | Validates the schemas, every example, the folder hashes, the OpenAPI and Arazzo files. |
+
+Run the checks with Python 3.11 or newer and `pip install pyyaml jsonschema`:
+
+```
+python tools/check.py
+```
+
+## Implementations
+
+| Implementation | Kind | Level | Status |
+|---|---|---|---|
+| Localization OS (Patois Labs) | TMS, reference implementation | aiming at 3 | in progress |
+
+Add a row by pull request with a published conformance report.
+
+## Licence (intent)
+
+- Specification text and other prose: Creative Commons Attribution 4.0 (CC BY 4.0).
+- Schemas, OpenAPI and Arazzo files, examples and code: Apache License 2.0.
+- No fee for the specification, ever. Contributors keep their copyright.
+- A legal review of the final texts is planned before the first public release.
+- Licence texts: [LICENSE](LICENSE) (Apache 2.0) and [LICENSE-DOCS](LICENSE-DOCS) (CC BY 4.0).
+
+## Governance (intent)
+
+The protocol is meant to be neutral from day one: its own name, repository and site, no product names in the
+specification, and an implementations table where every product is one row. Once two independent outside
+implementations pass the conformance suite, the name, repository and specification will be handed to a neutral
+home (a Linux Foundation project or a W3C Community Group). Until then, changes go through public proposals that
+need a working prototype before acceptance and a conformance test before they are final.
+
+Versioning: 0.x until two independent implementations pass the conformance suite, then 1.0. From 1.0, minor
+versions only add optional things.

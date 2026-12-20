@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lxcp.org/schema/0.1/package-manifest.json",
+  "title": "Package folder manifest (level 0)",
+  "description": "The file lxcp-manifest.json at the root of a package folder. Written last by the producer, so its presence means the folder is complete.",
+  "$comment": "NAME: placeholder name 'lxcp', see common.json.",
+  "type": "object",
+  "required": ["version", "kind", "id", "created", "workItem", "contents"],
+  "properties": {
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+    "kind": { "const": "package" },
+    "id": { "$ref": "common.json#/$defs/id" },
+    "created": { "$ref": "common.json#/$defs/dateTime" },
+    "producer": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 200 },
+        "version": { "type": "string", "maxLength": 64 }
+      }
+    },
+    "server": { "type": "string", "format": "uri", "description": "api base URL of the server the package came from, if any." },
+    "workItem": { "$ref": "common.json#/$defs/id" },
+    "contents": { "$ref": "#/$defs/contents" },
+    "returnInstructions": { "type": "string", "maxLength": 2000, "description": "Plain sentence for a person: where the result folder goes." },
+    "ext": { "$ref": "common.json#/$defs/ext" }
+  },
+  "$defs": {
+    "contents": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["path", "role", "sha256", "bytes"],
+        "properties": {
+          "path": { "type": "string", "pattern": "^[^/\\\\:*?\"<>|][^\\\\:*?\"<>|]*$", "maxLength": 240, "description": "Relative path with forward slashes. No .. segments." },
+          "role": {
+            "type": "string",
+            "enum": ["work-item", "context", "units", "file", "reference", "deliveries", "receipts", "returned-file"]
+          },
+          "mediaType": { "type": "string", "maxLength": 200 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "bytes": { "type": "integer", "minimum": 0 }
+        }
+      }
+    }
+  }
+}

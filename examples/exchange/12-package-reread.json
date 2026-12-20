@@ -1,0 +1,45 @@
+{
+  "title": "Re-read only the stale unit",
+  "schemas": { "response": "work-package.json" },
+  "request": {
+    "method": "GET",
+    "url": "https://tms.example.com/lxcp/work-items/wi_456/package?units=u3",
+    "headers": { "Authorization": "Bearer EXAMPLE-NOT-A-REAL-TOKEN-7d1f" }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json", "lxcp-version": "0.1" },
+    "body": {
+      "workItem": {
+        "id": "wi_456",
+        "customer": { "id": "cust_123" },
+        "sourceLanguage": "en-US",
+        "targetLanguage": "de-DE",
+        "step": { "kind": "translate" },
+        "scope": [ { "kind": "file", "id": "file_9" } ],
+        "status": "in_progress"
+      },
+      "units": [
+        {
+          "id": "u3",
+          "file": "file_9",
+          "segments": [
+            {
+              "id": "s1",
+              "source": "Never store the stove inside the tent.",
+              "target": null,
+              "state": "initial",
+              "attention": "none",
+              "revision": "r5",
+              "termRefs": ["t13"],
+              "commentRefs": ["c1"]
+            }
+          ]
+        }
+      ],
+      "next": null,
+      "externalContent": ["/units/*/segments/*/source", "/units/*/segments/*/target"]
+    }
+  },
+  "note": "A units filter skips the context. The source now says Never instead of Do not."
+}
