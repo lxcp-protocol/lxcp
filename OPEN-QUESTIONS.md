@@ -310,6 +310,20 @@ from it.
     as the hash of the manual URL and the native event id. Together with question 56 (`pollOperation: getPackage`)
     this covers tools with and without a feed.
 
+## From the full round and the two-install test (new in the 0.4 revision)
+
+65. **A credential's customer span per sign-in entry.** `customer.credentialSpansCustomers` is one value for the
+    whole manual, but one tool can offer keys pinned to one customer and personal keys that reach every customer
+    the person can see. The tested manual sets it to true for both, which is safe (the client filter applies to
+    every item) but says less than the tool does. Recommendation for 0.5: an optional `spansCustomers` on each
+    `signIn` entry, defaulting to the manual-level value.
+
+66. **Connections on the wire.** Section 15.9 keeps connections inside the client. A tool could help: a manual
+    could declare an install id (for example from a session step) so that a client notices when two connections
+    point at the same install, or when a manual is moved to another install. Not added: no tool in the tests
+    exposes a stable install id to an assistant credential. Recommendation: revisit when a native server is built;
+    a card can carry it in `server`.
+
 ## Governance
 
 33. **Neutral home.** The README promises a move after two outside implementations pass. Recommendation: decide

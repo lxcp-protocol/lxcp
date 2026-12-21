@@ -219,6 +219,11 @@ A manual client runs against a mock tool that serves the example manuals' routes
 - [ ] CM-28 Mapped proposal actors: as an agent, refuses a proposal whose mapped `actor.id` is its own, asks the
       person about one mapped as by another `agent` with no `onBehalfOf`, and may accept one mapped as by a
       `person`; a native author type with no row maps to `agent` through the table's default.
+- [ ] CM-29 Connections (15.9): with two mocks that hand out the same work item ids, keeps receipts, caches and
+      package folders per connection; refuses, before any call, a work item one connection listed when it is given
+      to the other; refuses to add one credential value to a second connection and never sends it with the other
+      mock's calls (the mocks log every credential they receive); uses a different session id per connection.
+- [ ] CM-30 No empty changes: does not deliver a target equal to the segment's current target.
 
 ## Native level 1 (N1): read
 

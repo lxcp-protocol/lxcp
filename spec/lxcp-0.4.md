@@ -1431,6 +1431,8 @@ proposal decisions) cannot be named yet; a client learns such changes on its nex
 - **Unmapped status values.** A native value no table row matches, with no `default`, is an error to report, never
   a value to guess.
 - **External content.** Every free-text field read through a manual is external content (section 13.1).
+- **No empty changes.** A client SHOULD NOT deliver a target equal to the segment's current target; tools often
+  refuse such a write, and in a batch the refusal can stop the whole delivery.
 
 ### 15.8 What is weaker in manual mode
 
@@ -1451,6 +1453,34 @@ The right column is the default. Where the manual sets a duty to `tool` and the 
 (`verification.proven`), that row is enforced by the tool for every client, and the M level result says so
 (section 19). A precondition proves only the members in its `covers`. The other rows stay trusted, which is why
 the "LXCP compatible" mark is reserved for native level 3 (section 19).
+
+### 15.9 Several tools or installs at once
+
+A translator often works for several tools, or for several installs of the same tool (two agencies that both run
+one product), at the same time and from one client. Ids are unique only within one tool: two installs of one
+product commonly hand out the same work item, unit and proposal ids. A client that holds more than one manual MUST
+keep them apart as **connections**:
+
+1. **A connection is one manual for one set of hosts**, added and confirmed by the person (section 3.2), with an
+   id the client chooses. The client pins the manual's hash for the connection (section 15.7); a different manual
+   for the same connection is a new confirmation, not a silent replacement.
+2. **Every credential belongs to exactly one connection.** The client stores it under the connection it was added
+   for, MUST refuse to add the same credential value to a second connection, and MUST NOT send it with any other
+   connection's calls, even when the person names the wrong connection or two manuals list overlapping hosts. A
+   client compares stored credentials by a fingerprint (for example SHA-256 of the value), never by a name.
+3. **Ids are scoped by connection.** The client keys every object it read (work items, units, segments, proposals,
+   receipts) by connection and id, and treats an object that another connection produced as not found on this
+   one, before any call. Customer names and ids the person gives when binding a credential (section 15.3) are
+   scoped by connection as well.
+4. **Separate stores.** Receipt logs, caches, package folders and model conversations are kept per connection, then
+   per customer (section 15.3 rule 3), so that two connections' customers that the person happened to name alike
+   never share a file. A receipt SHOULD name its connection (for example in `ext`).
+5. **One working session per connection.** `$.client.session` (section 14.6) is a different value on each
+   connection, so the operators of two tools cannot join a translator's work through a shared session id.
+
+What is weaker: a connection is the client's own bookkeeping; the tools do not know about each other. A tool
+still refuses another install's credential on its own (it does not know it), but nothing on the tool side stops a
+client without connections from sending one install's credential to another.
 
 ---
 
@@ -1707,6 +1737,18 @@ Informative: UTCP (Universal Tool Calling Protocol) 1.0; OpenAPI 3.1; Arazzo 1.0
 Standard Webhooks; ITS 2.0; IETF draft "The Idempotency-Key HTTP Header Field".
 
 ## 23. Changelog
+
+0.4 revision (2026-12-21), still 0.4 draft: from a full round of the reference client against two tools and a
+test of two installs of one tool worked by one client at once.
+
+- Client rules: section 15.9, several tools or installs at once: connections (one manual for one set of hosts),
+  every credential in exactly one connection (refused for a second one, compared by fingerprint), ids, customer
+  names, receipts, caches, package folders and model conversations scoped by connection, one working session per
+  connection. Without it, two installs that hand out the same ids mix receipt logs, and nothing keeps one
+  install's credential from being sent to the other.
+- Client rules: no empty changes (section 15.7).
+- Conformance: CM-29 and CM-30. Open questions 65 and 66.
+- Nothing in the schemas or the manual language changes.
 
 0.4 (2026-12-20): the compact manual form, to make manuals shorter. Nothing a client does changes.
 
