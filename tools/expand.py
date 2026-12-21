@@ -46,6 +46,8 @@ def _lets(raw) -> dict:
     for name in raw:
         if not re.fullmatch(NAME, name):
             raise CompactError(f"let name {name!r} must match {NAME}")
+    for name in raw:  # every value must resolve, even one nobody uses: a cycle or unknown name is an error
+        _subst(raw[name], raw, (name,))
     return raw
 
 

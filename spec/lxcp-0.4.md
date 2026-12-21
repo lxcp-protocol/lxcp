@@ -1265,7 +1265,7 @@ manual validates against `schema/manual.json` and every call is a UTCP HTTP call
 
 Expansion applies these rules, in this order:
 
-1. **`let`.** A top-level object of named values (names match `^[A-Za-z_][A-Za-z0-9_]*$`). Anywhere in the manual
+1. **`let`.** A top-level object of named values (names match `^[A-Za-z][A-Za-z0-9_]*$`). Anywhere in the manual
    except inside `const` and `notes`, a string that is exactly `$name` is replaced by the value (a list value
    referenced as a list element is spliced into the list); `$name` followed by `.` or `[` inside a string or a
    member name is replaced by the value's text (the value MUST then be a string). A `let` value may use other
@@ -1715,8 +1715,10 @@ Standard Webhooks; ITS 2.0; IETF draft "The Idempotency-Key HTTP Header Field".
   error rows, expression shorthands (plain strings, templates and objects without `const`, `template` and `object`
   wrappers), `on` for status tables, and `"skip: reason"` style unsupported operations. A client expands a compact
   manual to the long form before validating and running it; a long-form manual expands to itself. The four example
-  manuals are rewritten in the compact form and are 31 to 47 percent smaller; the two testbed manuals of the live
-  runs are about 43 percent smaller and pass the same runs.
+  manuals are rewritten in the compact form and are 25 to 36 percent smaller (most of what remains in the two
+  vendor examples is `UNCONFIRMED:` notes); the manuals of the two live runs are 42 to 45 percent smaller and make
+  the same calls, in the same order, with the same results.
+- Unused `let` values must still resolve: a cycle or an unknown name anywhere in `let` is an error.
 - `tools/expand.py` (reference expander) and `tools/compact.py` (long to compact, refuses output that does not
   expand back to the same manual). `tools/check.py` expands every manual first, checks that the expansion is a
   fixed point, and validates the expansion.

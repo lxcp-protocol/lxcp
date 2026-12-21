@@ -8,7 +8,7 @@
 
 **Status: 0.4 draft (2026-12-20), "manual tested".** Not stable. Anything may change before 1.0. 0.3 folded in
 what the first live runs of a manual client against real tools showed; 0.4 adds a compact manual form that makes
-manuals 30 to 47 percent shorter with no change in what a client does (spec sections 14.17 and 23).
+manuals 25 to 45 percent shorter with no change in what a client does (spec sections 14.17 and 23).
 
 ## What it is
 
