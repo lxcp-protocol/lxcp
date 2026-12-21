@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.1/project.json",
+  "$id": "https://lxcp.org/schema/0.2/project.json",
   "title": "Project",
   "description": "An optional container for grouping and display. Never the unit of work.",
   "$comment": "NAME: placeholder name 'lxcp', see common.json.",

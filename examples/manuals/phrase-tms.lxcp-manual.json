@@ -1,0 +1,385 @@
+{
+  "lxcpManual": "0.2",
+  "manualVersion": "0.1.0",
+  "utcp_version": "1.0.1",
+  "binding": "mapped",
+  "tool": {
+    "name": "Phrase TMS",
+    "edition": "cloud, linguist working on assigned jobs",
+    "apiVersion": "api2 (v1, v2 and v3 routes coexist)",
+    "docs": "https://developers.phrase.com/"
+  },
+  "publisher": {
+    "name": "LXCP draft examples",
+    "kind": "third_party",
+    "url": "https://lxcp.org/"
+  },
+  "hosts": ["cloud.memsource.com", "us.cloud.memsource.com", "eu.phrase.com", "us.phrase.com"],
+  "verification": { "status": "docs_only", "date": "2026-12-20" },
+  "notes": [
+    "An example built only from the vendor's public documentation as read on 2026-12-20. It was never run against a live account.",
+    "Phrase TMS has a segment read route but no documented segment write route: work goes back as an edited bilingual file (MXLIFF).",
+    "UNCONFIRMED: the US data center host us.cloud.memsource.com. A US account sets PHRASE_API_HOST to it."
+  ],
+  "variables": {
+    "PHRASE_API_HOST": { "description": "Host of the TMS API for the account's data center.", "required": true, "default": "cloud.memsource.com", "example": "us.cloud.memsource.com" },
+    "PHRASE_REGION": { "description": "Phrase Platform region for the token exchange: eu or us.", "required": true, "default": "eu", "example": "us" }
+  },
+  "signIn": [
+    {
+      "id": "platform",
+      "method": "personal_token",
+      "label": "Phrase Platform API token",
+      "howToObtain": "Create a user API token in Phrase Platform. The client exchanges it for a short-lived access token before use.",
+      "tokenExchange": {
+        "steps": [
+          {
+            "id": "exchange",
+            "inputs": {
+              "form": {
+                "object": {
+                  "grant_type": { "const": "urn:ietf:params:oauth:grant-type:token-exchange" },
+                  "subject_token": { "template": "${LXCP_CREDENTIAL}" }
+                }
+              }
+            },
+            "call": { "call_template_type": "http", "http_method": "POST", "url": "https://${PHRASE_REGION}.phrase.com/idm/oauth/token", "content_type": "application/x-www-form-urlencoded", "body_field": "form" },
+            "expect": { "status": [200] },
+            "notes": ["UNCONFIRMED: whether subject_token_type or a scope such as tms:default must also be sent."]
+          }
+        ],
+        "accessToken": "$.steps.exchange.body.access_token",
+        "expiresIn": "$.steps.exchange.body.expires_in"
+      },
+      "auth": { "auth_type": "api_key", "api_key": "Bearer ${LXCP_TOKEN}", "var_name": "Authorization", "location": "header" },
+      "notes": ["The documented answer is a JWT with token_type Bearer and expires_in 14399 (about 4 hours). UNCONFIRMED: that the api2 routes below accept it."]
+    },
+    {
+      "id": "legacy",
+      "method": "personal_token",
+      "label": "Phrase TMS API token (legacy)",
+      "howToObtain": "The person signs in to Phrase TMS (auth/login) and pastes the API token it returns. Organizations that allow only SSO sign-in refuse this.",
+      "auth": { "auth_type": "api_key", "api_key": "ApiToken ${LXCP_TOKEN}", "var_name": "Authorization", "location": "header" },
+      "notes": [
+        "Documented: the token goes in the Authorization header. UNCONFIRMED: the ApiToken scheme word.",
+        "A client never asks for the person's password; the person obtains the token themselves.",
+        "The token may also be sent as a token query parameter; a client MUST NOT do that (spec 4.2)."
+      ]
+    }
+  ],
+  "customer": {
+    "key": { "template": "project-{$.item.project.uid}" },
+    "credentialSpansCustomers": true,
+    "notes": [
+      "A linguist's credential reaches the jobs of every project that assigns them work, across clients. The client binds each LXCP credential to the projects (or the Phrase client) of one customer and drops the rest.",
+      "UNCONFIRMED: Phrase projects belong to a Client object, but the assigned-jobs answer carries only project uid and name, so the binding here is by project."
+    ]
+  },
+  "content": {
+    "format": "vendor_markup",
+    "notes": ["UNCONFIRMED: the inline tag notation in segment text from the segments route. The client passes tags through unchanged; in the file round trip the MXLIFF keeps them as XLIFF 1.2 inline elements."]
+  },
+  "capabilities": {
+    "claiming": { "accept": true, "decline": true, "lease": false },
+    "delivery": { "segments": false, "fileFormats": ["application/x-xliff+xml"], "modes": ["propose", "commit"], "submit": true },
+    "segmentStatus": { "states": ["initial", "translated", "reviewed", "final"], "attention": ["none"], "locked": true, "excluded": false },
+    "events": { "types": ["work.offered", "work.status_changed"], "webhooks": false },
+    "receipts": false,
+    "stepKinds": ["translate", "review"]
+  },
+  "enforcement": {
+    "staleWrites": "client",
+    "allOrNothing": "none",
+    "idempotency": "client",
+    "selfReview": "client",
+    "customerIsolation": "client",
+    "lockedSegments": "client",
+    "receipts": "client"
+  },
+  "statusTables": {
+    "jobStatus": {
+      "kind": "workItemStatus",
+      "rows": [
+        { "when": { "$.item.status": "NEW" }, "set": { "status": "assigned", "subState": "phrase:NEW" }, "notes": ["Listed among the caller's jobs, so a provider is set."] },
+        { "when": { "$.item.status": "ACCEPTED" }, "set": { "status": "in_progress", "subState": "phrase:ACCEPTED" } },
+        { "when": { "$.item.status": "DECLINED" }, "set": { "status": "offered", "event": "declined", "hide": true, "subState": "phrase:DECLINED" }, "notes": ["Phrase keeps DECLINED as a lasting state; for the caller the job is gone."] },
+        { "when": { "$.item.status": "REJECTED" }, "set": { "status": "completed", "outcome": "returned", "subState": "phrase:REJECTED" } },
+        { "when": { "$.item.status": "DELIVERED" }, "set": { "status": "delivered", "subState": "phrase:DELIVERED" } },
+        { "when": { "$.item.status": "EMAILED" }, "set": { "status": "assigned", "subState": "phrase:EMAILED" } },
+        { "when": { "$.item.status": "COMPLETED" }, "set": { "status": "completed", "outcome": "done", "subState": "phrase:COMPLETED" } },
+        { "when": { "$.item.status": "CANCELLED" }, "set": { "status": "cancelled", "subState": "phrase:CANCELLED" } }
+      ]
+    },
+    "stepKind": {
+      "kind": "stepKind",
+      "rows": [
+        { "when": { "$.item.workflowStep.workflowLevel": 1 }, "set": { "kind": "translate" } }
+      ],
+      "default": { "kind": "review" },
+      "notes": ["Workflow steps are named per project. UNCONFIRMED: Phrase has no documented step type enum, so level 1 is taken as translate and every later level as review."]
+    },
+    "segmentStatus": {
+      "kind": "segmentStatus",
+      "notes": ["Phrase has no segment status enum: the state is confirmed (at a workflow level) plus locked. $.item here is the segment record of the job's own workflow level."],
+      "rows": [
+        { "when": { "$.item.confirmed": false }, "set": { "state": "initial", "subState": "phrase:unconfirmed" } },
+        {
+          "when": { "$.item.confirmed": true, "$.item.workflowLevel": { "notIn": [1] }, "$.item.lastLevel": { "eqPath": "$.item.workflowLevel" } },
+          "set": { "state": "final", "subState": "phrase:confirmed-last-level" }
+        },
+        { "when": { "$.item.confirmed": true, "$.item.workflowLevel": 1 }, "set": { "state": "translated", "subState": "phrase:confirmed-level-1" } },
+        { "when": { "$.item.confirmed": true }, "set": { "state": "reviewed", "subState": "phrase:confirmed" } }
+      ]
+    }
+  },
+  "maps": {
+    "workItem": {
+      "id": { "template": "phrase-{$.item.uid}" },
+      "title": "$.item.filename",
+      "sourceLanguage": { "languageTag": "$.item.sourceLang" },
+      "targetLanguage": { "languageTag": "$.item.targetLang" },
+      "step.kind": { "lookup": "stepKind", "from": "$.item", "field": "kind" },
+      "step.order": "$.item.workflowStep.workflowLevel",
+      "step.id": { "template": "{$.item.workflowStep.id}" },
+      "step.label": "$.item.workflowStep.name",
+      "scope": { "array": [ { "object": { "kind": { "const": "file" }, "id": { "template": "{$.item.uid}" }, "name": "$.item.filename" } } ] },
+      "status": { "lookup": "jobStatus", "from": "$.item", "field": "status" },
+      "outcome": { "lookup": "jobStatus", "from": "$.item", "field": "outcome" },
+      "subState": { "lookup": "jobStatus", "from": "$.item", "field": "subState" },
+      "assignment": { "object": { "mode": { "const": "fixed" }, "holder": { "object": { "kind": { "const": "person" }, "isYou": { "const": true } } } } },
+      "due": "$.item.dateDue",
+      "wordCount": "$.item.wordsCount",
+      "ext.phrase.jobUid": "$.item.uid",
+      "ext.phrase.projectUid": "$.item.project.uid",
+      "ext.phrase.innerId": "$.item.innerId",
+      "ext.phrase.workflowLevel": "$.item.workflowStep.workflowLevel",
+      "ext.phrase.lastWorkflowLevel": "$.item.project.lastWorkflowLevel"
+    }
+  },
+  "operations": {
+    "whoami": {
+      "steps": [
+        {
+          "id": "me",
+          "call": { "call_template_type": "http", "http_method": "GET", "url": "https://${PHRASE_API_HOST}/web/api2/v1/auth/whoAmI" },
+          "expect": { "status": [200] },
+          "setVars": { "userUid": "$.response.body.user.uid" },
+          "output": {
+            "items": "$.response.body.user",
+            "map": {
+              "actor.kind": { "const": "person" },
+              "actor.id": "$.item.uid",
+              "actor.name": "$.item.userName"
+            }
+          },
+          "notes": ["Documented: Who am I returns role, username and account. UNCONFIRMED: the path, its version, and the answer members user.uid and user.userName."]
+        }
+      ]
+    },
+    "listWork": {
+      "summary": "The caller's assigned job parts. One job part is one file, one target language, one workflow step: one work item.",
+      "pagination": { "style": "page", "pageInput": "pageNumber", "limitInput": "pageSize", "firstPage": 0, "maxLimit": 50, "stopWhen": "short_page" },
+      "steps": [
+        {
+          "id": "jobs",
+          "inputs": {
+            "userUid": "$.vars.userUid",
+            "pageNumber": "$.input.page",
+            "pageSize": "$.input.limit"
+          },
+          "call": { "call_template_type": "http", "http_method": "GET", "url": "https://${PHRASE_API_HOST}/web/api2/v1/users/{userUid}/jobs?status=NEW&status=ACCEPTED&status=DELIVERED&status=EMAILED&pageNumber={pageNumber}&pageSize={pageSize}" },
+          "expect": { "status": [200] },
+          "output": { "items": "$.response.body.content[*]", "mapRef": "workItem" },
+          "notes": [
+            "Documented query members: status[], projectUid, targetLang[], workflowStepId, dueInHours, filename, dateCreatedFrom, dateCreatedTo, pageNumber, pageSize (1 to 50).",
+            "UNCONFIRMED: the page wrapper (content[]) and that pageNumber starts at 0.",
+            "UNCONFIRMED: the date format of dateDue; a value without a colon in its offset must be rewritten to RFC 3339 by the client."
+          ]
+        }
+      ]
+    },
+    "getWorkItem": {
+      "steps": [
+        {
+          "id": "job",
+          "inputs": { "projectUid": "$.input.workItem.ext.phrase.projectUid", "jobUid": "$.input.workItem.ext.phrase.jobUid" },
+          "call": { "call_template_type": "http", "http_method": "GET", "url": "https://${PHRASE_API_HOST}/web/api2/v1/projects/{projectUid}/jobs/{jobUid}" },
+          "expect": { "status": [200] },
+          "output": { "items": "$.response.body", "mapRef": "workItem" },
+          "notes": ["UNCONFIRMED: the route version (the docs mark Get job as latest) and that the answer carries workflowStep and project.lastWorkflowLevel."]
+        }
+      ]
+    },
+    "accept": {
+      "steps": [
+        {
+          "id": "accept",
+          "inputs": {
+            "projectUid": "$.input.workItem.ext.phrase.projectUid",
+            "jobUid": "$.input.workItem.ext.phrase.jobUid",
+            "request": { "const": { "requestedStatus": "ACCEPTED" } }
+          },
+          "call": { "call_template_type": "http", "http_method": "POST", "url": "https://${PHRASE_API_HOST}/web/api2/v1/projects/{projectUid}/jobs/{jobUid}/setStatus", "content_type": "application/json", "body_field": "request" },
+          "expect": { "status": [204] },
+          "notes": ["Documented: setStatus with requestedStatus, notifyOwner (default false), propagateStatus (default false); answers 204. The client re-reads the work item afterwards."]
+        }
+      ]
+    },
+    "decline": {
+      "steps": [
+        {
+          "id": "decline",
+          "inputs": {
+            "projectUid": "$.input.workItem.ext.phrase.projectUid",
+            "jobUid": "$.input.workItem.ext.phrase.jobUid",
+            "request": { "const": { "requestedStatus": "DECLINED", "notifyOwner": true } }
+          },
+          "call": { "call_template_type": "http", "http_method": "POST", "url": "https://${PHRASE_API_HOST}/web/api2/v1/projects/{projectUid}/jobs/{jobUid}/setStatus", "content_type": "application/json", "body_field": "request" },
+          "expect": { "status": [204] },
+          "notes": ["setStatus has no reason member: the LXCP decline code and reason are not sent. The client keeps them in its receipt log."]
+        }
+      ]
+    },
+    "renewLease": {
+      "unsupported": true,
+      "reason": "Phrase TMS has no leases.",
+      "clientAction": "skip"
+    },
+    "getPackage": {
+      "summary": "Segments of the job read through the segments route, by index range. Each segment is one unit with one segment.",
+      "perSelector": false,
+      "unitFilter": false,
+      "pagination": { "style": "index_range", "fromInput": "beginIndex", "toInput": "endIndex", "maxLimit": 100, "stopWhen": "empty_page" },
+      "steps": [
+        {
+          "id": "segments",
+          "inputs": {
+            "projectUid": "$.input.workItem.ext.phrase.projectUid",
+            "jobUid": "$.input.workItem.ext.phrase.jobUid",
+            "beginIndex": "$.input.from",
+            "endIndex": "$.input.to"
+          },
+          "call": { "call_template_type": "http", "http_method": "GET", "url": "https://${PHRASE_API_HOST}/web/api2/v1/projects/{projectUid}/jobs/{jobUid}/segments?beginIndex={beginIndex}&endIndex={endIndex}" },
+          "expect": { "status": [200] },
+          "output": {
+            "items": "$.response.body.segments[*]",
+            "where": { "$.item.workflowLevel": { "eqPath": "$.input.workItem.ext.phrase.workflowLevel" } },
+            "map": {
+              "id": { "template": "{$.item.id}" },
+              "segments": {
+                "array": [
+                  {
+                    "object": {
+                      "id": { "const": "1" },
+                      "source": "$.item.source",
+                      "target": "$.item.translation",
+                      "state": { "lookup": "segmentStatus", "from": { "object": { "confirmed": "$.item.confirmed", "workflowLevel": "$.item.workflowLevel", "lastLevel": "$.input.workItem.ext.phrase.lastWorkflowLevel" } }, "field": "state" },
+                      "subState": { "lookup": "segmentStatus", "from": { "object": { "confirmed": "$.item.confirmed", "workflowLevel": "$.item.workflowLevel", "lastLevel": "$.input.workItem.ext.phrase.lastWorkflowLevel" } }, "field": "subState" },
+                      "locked": "$.item.locked",
+                      "revision": { "hash": ["$.item.source", "$.item.translation", "$.item.confirmed", "$.item.locked", "$.item.modifiedAt"] },
+                      "ext": { "object": { "phrase": { "object": { "segmentId": "$.item.id", "translationOrigin": "$.item.translationOrigin", "matchScore": "$.item.matchScore" } } } }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "notes": [
+            "Documented: listSegments with beginIndex and endIndex (0-based, inclusive); one record per workflow level per segment; members id, source, translation, translationOrigin, matchScore, confirmed, locked, createdAt, modifiedAt, createdBy, modifiedBy, workflowLevel, workflowStep.",
+            "UNCONFIRMED: the answer wrapper (segments[]), whether indexes are relative to a split job's own range, and whether the record of the job's own level shows a confirmation made at an earlier level. If it does not, the client takes the highest confirmed level over all records of the segment.",
+            "Terms, TM matches and comments are not mapped: Phrase offers them through translation resources, TM search and Conversations routes, which this example leaves out."
+          ]
+        }
+      ]
+    },
+    "deliverSegments": {
+      "unsupported": true,
+      "reason": "No segment write route for job segments is documented. Use deliverFile.",
+      "clientAction": "refuse"
+    },
+    "deliverFile": {
+      "summary": "Download the job's MXLIFF at delivery time, write the delivered targets into it, upload it.",
+      "modes": ["propose", "commit"],
+      "proposeAs": "unconfirmed_target",
+      "staleCheck": "reread",
+      "fileRoundTrip": {
+        "format": { "mediaType": "application/x-xliff+xml", "dialect": "phrase:mxliff", "base": "xliff-1.2" },
+        "download": [
+          {
+            "id": "download",
+            "inputs": {
+              "projectUid": "$.input.workItem.ext.phrase.projectUid",
+              "request": { "object": { "jobs": { "array": [ { "object": { "uid": "$.input.workItem.ext.phrase.jobUid" } } ] } } }
+            },
+            "call": { "call_template_type": "http", "http_method": "POST", "url": "https://${PHRASE_API_HOST}/web/api2/v1/projects/{projectUid}/jobs/bilingualFile", "content_type": "application/json", "body_field": "request" },
+            "expect": { "status": [200] },
+            "notes": ["Documented: this route downloads the bilingual file of one or more jobs. UNCONFIRMED: the body shape and that one job answers with the MXLIFF bytes, not an archive."]
+          }
+        ],
+        "edit": {
+          "unit": "//x:trans-unit",
+          "namespaces": { "x": "urn:oasis:names:tc:xliff:document:1.2", "m": "http://www.memsource.com/mxlf/2.0" },
+          "segmentId": "@id",
+          "matchOn": "ext.phrase.segmentId",
+          "target": "x:target",
+          "writes": [
+            {
+              "when": { "$.input.mode": "commit" },
+              "set": { "m:confirmed": { "template": "{$.input.workItem.ext.phrase.workflowLevel}" } },
+              "notes": ["Documented: m:confirmed holds the workflow level at which the segment is confirmed."]
+            },
+            {
+              "when": { "$.input.mode": "propose" },
+              "set": { "m:confirmed": { "const": "0" } },
+              "notes": ["UNCONFIRMED: that 0 means not confirmed."]
+            }
+          ],
+          "provenance": "none",
+          "notes": [
+            "UNCONFIRMED: that the MXLIFF trans-unit id equals the segment id from the segments route. If it does not, the client matches by document order within the job's range.",
+            "The client changes only the target and the attributes above of delivered segments and keeps every other byte; a locked segment (m:locked) is never edited.",
+            "UNCONFIRMED: whether Phrase reads m:trans-origin on import; the client keeps provenance in its own receipt log."
+          ]
+        },
+        "upload": [
+          {
+            "id": "upload",
+            "inputs": { "file": "$.input.file" },
+            "call": { "call_template_type": "http", "http_method": "PUT", "url": "https://${PHRASE_API_HOST}/web/api2/v2/bilingualFiles", "content_type": "application/octet-stream", "body_field": "file" },
+            "expect": { "status": [200, 202] },
+            "notes": ["UNCONFIRMED: the upload route, its method, version and body. The research names Upload bilingual file without its request shape."]
+          }
+        ]
+      },
+      "notes": [
+        "propose writes an unconfirmed target that replaces the current one: Phrase has no proposal object. The client tells the person so before it proposes.",
+        "Re-read and download happen right before the edit, so segments the client does not deliver go back with their current values."
+      ]
+    },
+    "submit": {
+      "steps": [
+        {
+          "id": "complete",
+          "inputs": {
+            "projectUid": "$.input.workItem.ext.phrase.projectUid",
+            "jobUid": "$.input.workItem.ext.phrase.jobUid",
+            "request": { "const": { "requestedStatus": "COMPLETED", "propagateStatus": true } }
+          },
+          "call": { "call_template_type": "http", "http_method": "POST", "url": "https://${PHRASE_API_HOST}/web/api2/v1/projects/{projectUid}/jobs/{jobUid}/setStatus", "content_type": "application/json", "body_field": "request" },
+          "expect": { "status": [204] },
+          "notes": ["Documented: a linguist sets COMPLETED; with propagateStatus the previous and next providers are notified. Some setups use DELIVERED instead (UNCONFIRMED which)."]
+        }
+      ]
+    },
+    "events": {
+      "via": "poll",
+      "pollOperation": "listWork",
+      "minIntervalSeconds": 120,
+      "synthesizes": ["work.offered", "work.status_changed"],
+      "notes": [
+        "Phrase webhooks (JOB_ASSIGNED, JOB_STATUS_CHANGED, JOB_TARGET_UPDATED) need a public URL and authenticate with a shared token header, not a signature. A client does not use them.",
+        "The status history route (POST /api2/v2/jobs/statusChanges, 1 to 100 jobs) can fill the actor of a synthesized work.status_changed event."
+      ]
+    }
+  }
+}

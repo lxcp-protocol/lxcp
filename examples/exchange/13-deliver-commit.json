@@ -27,7 +27,7 @@
   },
   "response": {
     "status": 200,
-    "headers": { "Content-Type": "application/json", "lxcp-version": "0.1" },
+    "headers": { "Content-Type": "application/json", "lxcp-version": "0.2" },
     "body": {
       "delivery": "dlv_903",
       "workItem": "wi_456",

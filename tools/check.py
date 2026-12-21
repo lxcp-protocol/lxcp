@@ -16,14 +16,22 @@ What it checks:
      every $ref (internal or to schema/) resolves.
   6. The Arazzo file parses and names only operationIds that exist in the OpenAPI file.
   7. No em dash anywhere, and no product or company names of the authors outside the implementations table.
+  8. Every LXCP manual in examples/manuals/ validates against schema/manual.json (normally and strict) and is
+     consistent: every core operation is mapped or explicitly unsupported; the required ones are mapped;
+     status tables map to valid LXCP values; every lookup, shared map, join, step reference, URL placeholder,
+     ${VARIABLE} and JSONPath root resolves; every call goes to a declared host; the capabilities agree with
+     the operations.
 """
 from __future__ import annotations
 
 import copy
+import fnmatch
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import yaml
 from jsonschema import Draft202012Validator, FormatChecker
@@ -32,7 +40,7 @@ from referencing.jsonschema import DRAFT202012
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_DIR = ROOT / "schema"
-BASE = "https://lxcp.org/schema/0.1/"
+BASE = "https://lxcp.org/schema/0.2/"
 FAILS: list[str] = []
 
 
@@ -196,7 +204,7 @@ def resolve_pointer(doc, pointer: str):
 
 
 def check_openapi() -> set[str]:
-    path = ROOT / "openapi" / "lxcp-0.1.openapi.yaml"
+    path = ROOT / "openapi" / "lxcp-0.2.openapi.yaml"
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not str(doc.get("openapi", "")).startswith("3.1"):
         fail("openapi: version is not 3.1.x")
@@ -243,7 +251,7 @@ def check_openapi() -> set[str]:
 
 
 def check_arazzo(ops: set[str]) -> None:
-    path = ROOT / "openapi" / "lxcp-0.1.arazzo.yaml"
+    path = ROOT / "openapi" / "lxcp-0.2.arazzo.yaml"
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not str(doc.get("arazzo", "")).startswith("1.0"):
         fail("arazzo: version is not 1.0.x")
@@ -311,10 +319,327 @@ def check_xml() -> None:
     print("ok   XLIFF examples are well-formed XML (not validated against the XLIFF 2.2 schemas)")
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# LXCP manuals (spec section 14)
+
+CORE_OPS = ["whoami", "listWork", "getWorkItem", "accept", "decline", "getPackage", "deliverSegments",
+            "deliverFile", "submit", "events"]
+REQUIRED_MAPPED = ["listWork", "getPackage"]
+CONTEXT_ROOTS = {"vars", "input", "steps", "response", "item", "each", "join"}
+RESERVED_VARS = {"LXCP_TOKEN", "LXCP_CREDENTIAL"}
+TABLE_FIELDS = {
+    "workItemStatus": {"status", "outcome", "subState", "event", "hide"},
+    "segmentStatus": {"state", "attention", "locked", "excluded", "subState"},
+    "stepKind": {"kind"},
+    "projectStatus": {"status", "subState"},
+}
+PLACEHOLDER = re.compile(r"(?<!\$)\{([A-Za-z][A-Za-z0-9_]*)\}")
+VARIABLE = re.compile(r"\$\{([A-Za-z0-9_]+)\}")
+TEMPLATE_PATH = re.compile(r"\{(\$[^{}]*)\}")
+STEP_REF = re.compile(r"\$\.steps\.([A-Za-z][A-Za-z0-9_]*)")
+JOIN_REF = re.compile(r"\$\.join\.([A-Za-z][A-Za-z0-9_]*)")
+
+
+def is_unsupported(op) -> bool:
+    return isinstance(op, dict) and op.get("unsupported") is True
+
+
+def walk_strings(node, path=""):
+    """Yield (path, string) for every string value and every object key."""
+    if isinstance(node, dict):
+        for k, v in node.items():
+            yield f"{path}/{k}", k
+            yield from walk_strings(v, f"{path}/{k}")
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            yield from walk_strings(v, f"{path}/{i}")
+    elif isinstance(node, str):
+        yield path, node
+
+
+def walk_dicts(node):
+    if isinstance(node, dict):
+        yield node
+        for v in node.values():
+            yield from walk_dicts(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from walk_dicts(v)
+
+
+def jsonpath_ok(expr: str) -> str | None:
+    """A light syntax check of an RFC 9535 query against the manual's evaluation context."""
+    if not expr.startswith("$."):
+        return "must start with $. and name a context root"
+    root = re.match(r"\$\.([A-Za-z_]+)", expr)
+    if not root or root.group(1) not in CONTEXT_ROOTS:
+        return f"unknown context root (allowed: {', '.join(sorted(CONTEXT_ROOTS))})"
+    if expr.count("[") != expr.count("]") or expr.count("(") != expr.count(")"):
+        return "unbalanced brackets"
+    if ".." in expr.replace("[*]", ""):
+        return "descendant segments (..) are not allowed in manuals"
+    return None
+
+
+def host_matches(host: str, patterns: list[str]) -> bool:
+    for pat in patterns:
+        pat_host = pat.split(":")[0].lower()
+        if pat_host.startswith("*."):
+            if host.endswith(pat_host[1:]) and host != pat_host[2:]:
+                return True
+        elif fnmatch.fnmatchcase(host, pat_host):
+            return True
+    return False
+
+
+def all_steps(manual: dict):
+    """Yield (group name, step) for every step in the manual. The group bounds $.steps references."""
+    for i, entry in enumerate(manual.get("signIn", [])):
+        for s in (entry.get("tokenExchange") or {}).get("steps", []):
+            yield f"signIn/{i}", s
+    for name, op in (manual.get("operations") or {}).items():
+        if is_unsupported(op):
+            continue
+        for s in op.get("steps", []):
+            yield f"operations/{name}", s
+        frt = op.get("fileRoundTrip") or {}
+        for part in ("download", "upload"):
+            for s in frt.get(part, []):
+                yield f"operations/{name}", s
+
+
+def check_manual(path: Path, manual: dict) -> int:
+    where = f"examples/manuals/{path.name}"
+    n_fail = len(FAILS)
+    variables = manual.get("variables") or {}
+    hosts = manual.get("hosts") or []
+    tables = manual.get("statusTables") or {}
+    maps = manual.get("maps") or {}
+    ops = manual.get("operations") or {}
+    caps = manual.get("capabilities") or {}
+
+    # Variables: every ${NAME} is declared or reserved.
+    for p, s in walk_strings(manual):
+        for var in VARIABLE.findall(s):
+            if var not in variables and var not in RESERVED_VARS:
+                fail(f"{where}{p}: variable ${{{var}}} is not declared in variables")
+
+    # JSONPath roots and syntax, in plain expressions, condition keys and template parts.
+    for p, s in walk_strings(manual):
+        exprs = []
+        if s.startswith("$") and not s.startswith("${"):
+            exprs.append(s)
+        exprs += TEMPLATE_PATH.findall(s)
+        for e in exprs:
+            problem = jsonpath_ok(e)
+            if problem:
+                fail(f"{where}{p}: JSONPath {e!r}: {problem}")
+
+    # Status tables: valid LXCP values (the schema checks this too; this gives clearer messages).
+    common = json.loads((SCHEMA_DIR / "common.json").read_text(encoding="utf-8"))["$defs"]
+    enums = {
+        "state": set(common["segmentState"]["enum"]),
+        "attention": set(common["attention"]["enum"]),
+        "workItemStatus": set(common["workItemStatus"]["enum"]),
+        "kind": set(common["stepKind"]["enum"]),
+        "projectStatus": {"pending", "open", "completed", "cancelled"},
+    }
+    prefixed = re.compile(common["prefixedValue"]["pattern"])
+    produced_states: set[str] = set()
+    produced_kinds: set[str] = set()
+    for tname, table in tables.items():
+        kind = table["kind"]
+        rows = [r["set"] for r in table["rows"]] + ([table["default"]] if "default" in table else [])
+        for i, s in enumerate(rows):
+            tw = f"{where}/statusTables/{tname}/{'default' if i == len(table['rows']) else 'rows/' + str(i)}"
+            for k, v in s.items():
+                if k not in TABLE_FIELDS[kind]:
+                    fail(f"{tw}: member {k} is not valid in a {kind} table")
+                elif k == "status" and kind == "workItemStatus" and v not in enums["workItemStatus"]:
+                    fail(f"{tw}: status {v!r} is not an LXCP work item status")
+                elif k == "status" and kind == "projectStatus" and v not in enums["projectStatus"]:
+                    fail(f"{tw}: status {v!r} is not an LXCP project status")
+                elif k == "state" and v not in enums["state"]:
+                    fail(f"{tw}: state {v!r} is not an LXCP segment state")
+                elif k == "attention" and v not in enums["attention"]:
+                    fail(f"{tw}: attention {v!r} is not an LXCP attention value")
+                elif k == "kind" and v not in enums["kind"]:
+                    fail(f"{tw}: kind {v!r} is not an LXCP step kind")
+                elif k == "subState" and not prefixed.match(v):
+                    fail(f"{tw}: subState {v!r} is not a prefixed value")
+                elif k == "outcome" and v not in ("done", "returned") and not prefixed.match(v):
+                    fail(f"{tw}: outcome {v!r} is not done, returned or a prefixed value")
+            if kind == "workItemStatus" and "outcome" in s and s.get("status") != "completed":
+                fail(f"{tw}: outcome is only valid with status completed")
+            if kind == "segmentStatus" and "state" in s:
+                produced_states.add(s["state"])
+            if kind == "stepKind" and i < len(table["rows"]):
+                produced_kinds.add(s["kind"])
+        if not any("lookup" in d and d["lookup"] == tname for d in walk_dicts(manual)):
+            fail(f"{where}/statusTables/{tname}: table is never used")
+
+    # Lookups and shared maps resolve.
+    for d in walk_dicts(manual):
+        if "lookup" in d and isinstance(d["lookup"], str):
+            t = tables.get(d["lookup"])
+            if t is None:
+                fail(f"{where}: lookup names unknown table {d['lookup']!r}")
+            elif "field" in d and d["field"] not in TABLE_FIELDS[t["kind"]]:
+                fail(f"{where}: lookup {d['lookup']!r} asks for field {d['field']!r}, not in a {t['kind']} table")
+        if "mapRef" in d and isinstance(d["mapRef"], str) and d["mapRef"] not in maps:
+            fail(f"{where}: mapRef names unknown map {d['mapRef']!r}")
+
+    # Joins used by a map are defined by the output that uses it.
+    for d in walk_dicts(manual):
+        if not ("map" in d or "mapRef" in d) or not isinstance(d.get("map", d.get("mapRef")), (dict, str)):
+            continue
+        if "items" not in d and "joins" not in d and "mapRef" not in d and "next" not in d and "where" not in d:
+            continue
+        body = maps.get(d["mapRef"], {}) if "mapRef" in d else d.get("map", {})
+        used = {m for _, s in walk_strings(body) for m in JOIN_REF.findall(s)}
+        missing = used - set((d.get("joins") or {}).keys())
+        if missing:
+            fail(f"{where}: an output uses $.join.{sorted(missing)[0]} but defines no such join")
+
+    # Steps: unique ids per group, $.steps references, placeholders, hosts.
+    groups: dict[str, list[dict]] = {}
+    for group, step in all_steps(manual):
+        groups.setdefault(group, []).append(step)
+    for group, steps in groups.items():
+        ids = [s["id"] for s in steps]
+        for sid in {x for x in ids if ids.count(x) > 1}:
+            fail(f"{where}/{group}: duplicate step id {sid}")
+        subtree = manual
+        for part in group.split("/"):
+            subtree = subtree[int(part)] if isinstance(subtree, list) else subtree[part]
+        for p, s in walk_strings(subtree):
+            for ref in STEP_REF.findall(s):
+                if ref not in ids:
+                    fail(f"{where}/{group}{p}: $.steps.{ref} names no step of this operation")
+        for s in steps:
+            call = s["call"]
+            inputs = set((s.get("inputs") or {}).keys())
+            used = set(PLACEHOLDER.findall(call["url"]))
+            for name in used - inputs:
+                fail(f"{where}/{group} step {s['id']}: URL placeholder {{{name}}} is not an input")
+            named = set()
+            if "body_field" in call:
+                named.add(call["body_field"])
+            named |= set(call.get("header_fields") or [])
+            for name in named - inputs:
+                fail(f"{where}/{group} step {s['id']}: {name} is used as body or header but is not an input")
+            for name in inputs - used - named:
+                fail(f"{where}/{group} step {s['id']}: input {name} is never used by the call")
+            url = VARIABLE.sub(lambda m: (variables.get(m.group(1)) or {}).get("default", "x"), call["url"])
+            host = (urlsplit(url).hostname or "").lower()
+            if not host_matches(host, hosts):
+                fail(f"{where}/{group} step {s['id']}: host {host} is not listed in hosts")
+            if s.get("forEach") and not s["forEach"].endswith("]"):
+                fail(f"{where}/{group} step {s['id']}: forEach should select list elements (end with [*] or a filter)")
+
+    if manual["binding"] == "native":
+        for key in ("api", "card"):
+            h = (urlsplit(manual[key]).hostname or "").lower()
+            if not host_matches(h, hosts):
+                fail(f"{where}: {key} host {h} is not listed in hosts")
+        for k, v in (manual.get("enforcement") or {}).items():
+            if v != "server":
+                fail(f"{where}: a native manual has server enforcement for {k}, not {v}")
+        return len(FAILS) - n_fail
+
+    # Mapped: every core operation present, required ones mapped, capabilities agree.
+    for name in CORE_OPS:
+        if name not in ops:
+            fail(f"{where}: core operation {name} is missing (map it or mark it unsupported)")
+    for name in REQUIRED_MAPPED:
+        if is_unsupported(ops.get(name)):
+            fail(f"{where}: {name} must be mapped; it cannot be unsupported")
+    seg_ok = not is_unsupported(ops.get("deliverSegments"))
+    file_ok = not is_unsupported(ops.get("deliverFile"))
+    if not (seg_ok or file_ok):
+        fail(f"{where}: at least one of deliverSegments and deliverFile must be mapped")
+    if seg_ok and "steps" not in ops["deliverSegments"]:
+        fail(f"{where}: deliverSegments is mapped but has no steps")
+    if file_ok and "fileRoundTrip" not in ops["deliverFile"] and "steps" not in ops["deliverFile"]:
+        fail(f"{where}: deliverFile is mapped but has neither fileRoundTrip nor steps")
+    for name in ("deliverSegments", "deliverFile"):
+        op = ops.get(name)
+        if op and not is_unsupported(op):
+            for key in ("modes", "staleCheck"):
+                if key not in op:
+                    fail(f"{where}: {name} must state {key}")
+            if "propose" in op.get("modes", []) and "proposeAs" not in op:
+                fail(f"{where}: {name} offers propose but does not say proposeAs")
+    ev = ops.get("events")
+    if ev and not is_unsupported(ev) and ev.get("via") == "poll":
+        target = ev.get("pollOperation")
+        if not target or is_unsupported(ops.get(target)):
+            fail(f"{where}: events polls {target}, which is not mapped")
+    if not ops.get("getPackage", {}).get("pagination") and not is_unsupported(ops.get("getPackage")):
+        fail(f"{where}: getPackage must state its pagination (style none if it has none)")
+
+    delivery = caps.get("delivery") or {}
+    if bool(delivery.get("segments")) != seg_ok:
+        fail(f"{where}: capabilities.delivery.segments disagrees with deliverSegments")
+    if bool(delivery.get("fileFormats")) != file_ok:
+        fail(f"{where}: capabilities.delivery.fileFormats disagrees with deliverFile")
+    if bool(delivery.get("submit")) != (not is_unsupported(ops.get("submit"))):
+        fail(f"{where}: capabilities.delivery.submit disagrees with submit")
+    claiming = caps.get("claiming") or {}
+    for name in ("accept", "decline"):
+        if bool(claiming.get(name)) != (not is_unsupported(ops.get(name))):
+            fail(f"{where}: capabilities.claiming.{name} disagrees with the {name} operation")
+    modes = set(delivery.get("modes") or [])
+    op_modes = set()
+    for name in ("deliverSegments", "deliverFile"):
+        if ops.get(name) and not is_unsupported(ops[name]):
+            op_modes |= set(ops[name].get("modes", []))
+    if modes != op_modes:
+        fail(f"{where}: capabilities.delivery.modes {sorted(modes)} differ from the delivery operations' {sorted(op_modes)}")
+    states = set((caps.get("segmentStatus") or {}).get("states") or [])
+    for s in sorted(produced_states - states):
+        fail(f"{where}: status tables produce state {s!r}, not listed in capabilities.segmentStatus.states")
+    kinds = set(caps.get("stepKinds") or [])
+    for k in sorted(produced_kinds - kinds):
+        fail(f"{where}: step kind tables produce {k!r}, not listed in capabilities.stepKinds")
+    for entry in manual.get("signIn", []):
+        auth = entry.get("auth") or {}
+        secret = auth.get("api_key") or auth.get("password") or ""
+        if auth and "${LXCP_TOKEN}" not in secret:
+            fail(f"{where}: signIn {entry['id']} does not send ${{LXCP_TOKEN}}")
+    return len(FAILS) - n_fail
+
+
+def check_manuals(reg: Registry, strict: Registry) -> None:
+    folder = ROOT / "examples" / "manuals"
+    paths = sorted(folder.glob("*.json"))
+    if not paths:
+        fail("examples/manuals: no manuals found")
+    for p in paths:
+        manual = json.loads(p.read_text(encoding="utf-8"))
+        before = len(FAILS)
+        validate(manual, "manual.json", reg, f"examples/manuals/{p.name}")
+        validate(manual, "manual.json", strict, f"examples/manuals/{p.name} (strict)")
+        if len(FAILS) > before:
+            continue
+        check_manual(p, manual)
+        unconfirmed = sum(1 for _, s in walk_strings(manual) if "UNCONFIRMED" in s)
+        if manual.get("verification", {}).get("status") == "tested" and unconfirmed:
+            fail(f"examples/manuals/{p.name}: marked tested but still has {unconfirmed} UNCONFIRMED notes")
+        ops = manual.get("operations") or {}
+        mapped = [n for n in CORE_OPS if n in ops and not is_unsupported(ops[n])]
+        if manual["binding"] == "native":
+            print(f"ok   manual {p.name}: native identity manual")
+        else:
+            print(f"ok   manual {p.name}: {len(mapped)} of {len(CORE_OPS)} core operations mapped, "
+                  f"{len(CORE_OPS) - len(mapped)} unsupported, {unconfirmed} UNCONFIRMED notes")
+
+
 def main() -> int:
     reg, strict = check_schemas()
     check_examples(reg, strict)
     check_package_folder(reg, strict)
+    check_manuals(reg, strict)
     check_webhook_vector()
     check_xml()
     ops = check_openapi()

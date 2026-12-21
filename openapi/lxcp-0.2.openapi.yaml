@@ -3,10 +3,10 @@
 openapi: 3.1.0
 info:
   title: Localization Exchange and Context Protocol, HTTP binding
-  version: "0.1"
+  version: "0.2"
   summary: Sign in, find work, pull a work package, deliver, hear about changes, read provenance.
   description: |
-    HTTP binding of the Localization Exchange and Context Protocol 0.1 (draft). The normative text is spec/lxcp-0.1.md.
+    HTTP binding of the Localization Exchange and Context Protocol 0.2 (draft). The normative text is spec/lxcp-0.2.md.
     Every path is relative to the `api` base URL named in the server's discovery card, except the card itself,
     which is always at https://<host>/.well-known/lxcp. Every error answer is application/problem+json with the
     members code, retryable and (for forbidden) requiredScope.
@@ -33,7 +33,7 @@ paths:
       operationId: getCard
       tags: [discovery]
       summary: Read the discovery card
-      description: Served at the origin root, without sign-in. At most 8192 bytes. A browser asking for text/html may get a human page; a `workItem` query parameter makes this URL an open link (spec section 15).
+      description: Served at the origin root, without sign-in. At most 8192 bytes. A browser asking for text/html may get a human page; a `workItem` query parameter makes this URL an open link (spec section 16.4).
       security: []
       servers:
         - url: https://tms.example.com

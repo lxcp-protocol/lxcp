@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.1/event-data.json",
+  "$id": "https://lxcp.org/schema/0.2/event-data.json",
   "title": "Event data per core event type",
   "$comment": "NAME: placeholder name 'lxcp', see common.json.",
   "$defs": {

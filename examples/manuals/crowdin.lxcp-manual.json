@@ -1,0 +1,411 @@
+{
+  "lxcpManual": "0.2",
+  "manualVersion": "0.1.0",
+  "utcp_version": "1.0.1",
+  "binding": "mapped",
+  "tool": {
+    "name": "Crowdin",
+    "edition": "crowdin.com, string-based work through tasks",
+    "apiVersion": "v2",
+    "docs": "https://support.crowdin.com/developer/api/"
+  },
+  "publisher": {
+    "name": "LXCP draft examples",
+    "kind": "third_party",
+    "url": "https://lxcp.org/"
+  },
+  "hosts": ["api.crowdin.com"],
+  "verification": { "status": "docs_only", "date": "2026-12-20" },
+  "notes": [
+    "An example built only from the vendor's public documentation as read on 2026-12-20. It was never run against a live account.",
+    "Crowdin Enterprise uses an organization host and partly different routes. UNCONFIRMED: the Enterprise API base is https://<organization>.api.crowdin.com/api/v2; a separate manual should cover it.",
+    "UNCONFIRMED: list answers wrap each object as {\"data\": [{\"data\": {...}}], \"pagination\": {...}} and single answers as {\"data\": {...}}. Every JSONPath below assumes that shape.",
+    "Plural and ICU strings carry an object instead of a text; this manual maps only plain strings and leaves the others out of the package (see getPackage)."
+  ],
+  "signIn": [
+    {
+      "id": "pat",
+      "method": "personal_token",
+      "label": "Crowdin personal access token",
+      "howToObtain": "Create a personal access token in your Crowdin account settings, limited to the projects of one customer and to the task and translation scopes, with an expiry date.",
+      "auth": { "auth_type": "api_key", "api_key": "Bearer ${LXCP_TOKEN}", "var_name": "Authorization", "location": "header" },
+      "notes": [
+        "Scopes named in the docs: project.task, project.translation. A token never grants more than the person already has.",
+        "UNCONFIRMED: whether translator and proofreader roles may create and use tokens. The per-user route GET /user/tasks suggests they can."
+      ]
+    },
+    {
+      "id": "oauth",
+      "method": "oauth",
+      "label": "Crowdin OAuth app",
+      "tokenEndpoint": "https://accounts.crowdin.com/oauth/token",
+      "auth": { "auth_type": "api_key", "api_key": "Bearer ${LXCP_TOKEN}", "var_name": "Authorization", "location": "header" },
+      "notes": [
+        "Needs an OAuth app registered with Crowdin by whoever ships the client. The refresh_token grant at the token endpoint is documented.",
+        "UNCONFIRMED: the authorization endpoint URL and the lifetimes of access and refresh tokens."
+      ]
+    }
+  ],
+  "customer": {
+    "key": { "template": "project-{$.item.projectId}" },
+    "credentialSpansCustomers": true,
+    "notes": [
+      "crowdin.com has no customer object. When the person adds a credential, the client asks which projects belong to that customer and binds the credential to them; work items of any other project are dropped.",
+      "Restricting the token itself to those projects is the better defence: requests for unselected resources then answer 404 at Crowdin."
+    ]
+  },
+  "content": {
+    "format": "vendor_markup",
+    "notes": ["Strings may hold placeholders and HTML in the file format's own notation. The client passes them through unchanged and must keep every placeholder and tag."]
+  },
+  "capabilities": {
+    "claiming": { "accept": true, "decline": false, "lease": false },
+    "delivery": { "segments": true, "modes": ["propose", "commit"], "submit": true },
+    "segmentStatus": { "states": ["initial", "translated", "reviewed"], "attention": ["none"], "locked": false, "excluded": true },
+    "events": { "types": ["work.offered", "work.status_changed"], "webhooks": false },
+    "receipts": false,
+    "stepKinds": ["translate", "review"]
+  },
+  "enforcement": {
+    "staleWrites": "client",
+    "allOrNothing": "none",
+    "idempotency": "client",
+    "selfReview": "client",
+    "customerIsolation": "client",
+    "lockedSegments": "client",
+    "receipts": "client"
+  },
+  "statusTables": {
+    "taskStatus": {
+      "kind": "workItemStatus",
+      "rows": [
+        { "when": { "$.item.status": "pending" }, "set": { "status": "pending", "subState": "crowdin:pending" }, "notes": ["A proofread task waiting for its preceding translate task."] },
+        { "when": { "$.item.status": "todo" }, "set": { "status": "assigned", "subState": "crowdin:todo" } },
+        { "when": { "$.item.status": "in_progress" }, "set": { "status": "in_progress", "subState": "crowdin:in_progress" } },
+        { "when": { "$.item.status": "review" }, "set": { "status": "delivered", "subState": "crowdin:review" }, "notes": ["UNCONFIRMED: the docs do not say what the task status review means."] },
+        { "when": { "$.item.status": "done" }, "set": { "status": "delivered", "subState": "crowdin:done" } },
+        { "when": { "$.item.status": "closed" }, "set": { "status": "completed", "outcome": "done", "subState": "crowdin:closed" } }
+      ]
+    },
+    "taskStepKind": {
+      "kind": "stepKind",
+      "rows": [
+        { "when": { "$.item.type": { "in": [0, 2] } }, "set": { "kind": "translate" }, "notes": ["0 = Translate. UNCONFIRMED: 2 = Translate by vendor (the client enum names it, the integer is a guess)."] },
+        { "when": { "$.item.type": { "in": [1, 3] } }, "set": { "kind": "review" }, "notes": ["1 = Proofread, 3 = Proofread by vendor."] }
+      ],
+      "default": { "kind": "other" },
+      "notes": ["Tasks created from a workflow step carry workflowStepId instead of type; their kind needs the step's type from the workflow steps route and is left as other here."]
+    },
+    "stringStatus": {
+      "kind": "segmentStatus",
+      "notes": ["Crowdin has no segment status field. It is derived: a hidden string, an approved translation, any translation, or nothing."],
+      "rows": [
+        { "when": { "$.item.hidden": true }, "set": { "state": "initial", "excluded": true, "subState": "crowdin:hidden" } },
+        { "when": { "$.item.approved": { "exists": true } }, "set": { "state": "reviewed", "subState": "crowdin:approved" }, "notes": ["Maps to reviewed, not final: a project can have several proofread steps."] },
+        { "when": { "$.item.translation": { "exists": true } }, "set": { "state": "translated", "subState": "crowdin:translated" } }
+      ],
+      "default": { "state": "initial", "subState": "crowdin:untranslated" }
+    }
+  },
+  "maps": {
+    "workItem": {
+      "id": { "template": "crowdin-{$.item.projectId}-{$.item.id}" },
+      "title": "$.item.title",
+      "sourceLanguage": "$.item.sourceLanguageId",
+      "targetLanguage": "$.item.targetLanguageId",
+      "step.kind": { "lookup": "taskStepKind", "from": "$.item", "field": "kind" },
+      "scope": {
+        "coalesce": [
+          { "list": { "object": { "kind": { "const": "file" }, "id": { "template": "{$.each}" } } }, "forEach": "$.item.fileIds[*]" },
+          { "array": [ { "object": { "kind": { "const": "strings" }, "ids": { "list": { "template": "{$.each}" }, "forEach": "$.item.stringIds[*]" } } } ] }
+        ]
+      },
+      "status": { "lookup": "taskStatus", "from": "$.item", "field": "status" },
+      "outcome": { "lookup": "taskStatus", "from": "$.item", "field": "outcome" },
+      "subState": { "lookup": "taskStatus", "from": "$.item", "field": "subState" },
+      "assignment": { "object": { "mode": { "const": "fixed" }, "holder": { "object": { "kind": { "const": "person" }, "isYou": { "const": true } } } } },
+      "due": "$.item.deadline",
+      "wordCount": "$.item.wordsCount",
+      "ext.crowdin.projectId": "$.item.projectId",
+      "ext.crowdin.taskId": "$.item.id",
+      "ext.crowdin.targetLanguageId": "$.item.targetLanguageId",
+      "ext.crowdin.precedingTaskId": "$.item.precedingTaskId",
+      "ext.crowdin.webUrl": "$.item.webUrl"
+    },
+    "unit": {
+      "id": { "template": "{$.item.id}" },
+      "name": "$.item.identifier",
+      "context": "$.item.context",
+      "segments": {
+        "array": [
+          {
+            "object": {
+              "id": { "const": "1" },
+              "source": "$.item.text",
+              "target": "$.join.translation.text",
+              "state": { "lookup": "stringStatus", "from": { "object": { "hidden": "$.item.isHidden", "translation": "$.join.translation", "approved": "$.join.approved" } }, "field": "state" },
+              "excluded": { "lookup": "stringStatus", "from": { "object": { "hidden": "$.item.isHidden", "translation": "$.join.translation", "approved": "$.join.approved" } }, "field": "excluded" },
+              "subState": { "lookup": "stringStatus", "from": { "object": { "hidden": "$.item.isHidden", "translation": "$.join.translation", "approved": "$.join.approved" } }, "field": "subState" },
+              "maxLength": "$.item.maxLength",
+              "revision": { "hash": ["$.item.text", "$.item.isHidden", "$.join.translation.translationId", "$.join.translation.text", "$.join.approved.translationId"] },
+              "ext": { "object": { "crowdin": { "object": { "stringId": "$.item.id", "translationId": "$.join.translation.translationId" } } } }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "operations": {
+    "whoami": {
+      "summary": "Read the signed-in user. The client builds the rest of the scope from its own credential binding.",
+      "steps": [
+        {
+          "id": "user",
+          "call": { "call_template_type": "http", "http_method": "GET", "url": "https://api.crowdin.com/api/v2/user" },
+          "expect": { "status": [200] },
+          "setVars": { "userId": "$.response.body.data.id" },
+          "output": {
+            "items": "$.response.body.data",
+            "map": {
+              "actor.kind": { "const": "person" },
+              "actor.id": { "template": "{$.item.id}" },
+              "actor.name": "$.item.username"
+            }
+          },
+          "notes": ["UNCONFIRMED: the route GET /user (authenticated user) is not in the research notes; it is assumed from the API's usual shape."]
+        }
+      ]
+    },
+    "listWork": {
+      "summary": "The caller's own tasks. One Crowdin task is one target language, so one task is one work item.",
+      "pagination": { "style": "offset", "limitInput": "limit", "offsetInput": "offset", "maxLimit": 500, "stopWhen": "short_page" },
+      "steps": [
+        {
+          "id": "tasks",
+          "inputs": {
+            "status": { "const": "pending,todo,in_progress,review,done" },
+            "limit": "$.input.limit",
+            "offset": "$.input.offset"
+          },
+          "call": { "call_template_type": "http", "http_method": "GET", "url": "https://api.crowdin.com/api/v2/user/tasks?status={status}&limit={limit}&offset={offset}" },
+          "expect": { "status": [200] },
+          "output": { "items": "$.response.body.data[*].data", "mapRef": "workItem" },
+          "notes": [
+            "Documented query members: status (one value or a comma list), isArchived, orderBy, limit, offset.",
+            "UNCONFIRMED: the maximum limit (500 is assumed)."
+          ]
+        }
+      ]
+    },
+    "getWorkItem": {
+      "steps": [
+        {
+          "id": "task",
+          "inputs": { "projectId": "$.input.workItem.ext.crowdin.projectId", "taskId": "$.input.workItem.ext.crowdin.taskId" },
+          "call": { "call_template_type": "http", "http_method": "GET", "url": "https://api.crowdin.com/api/v2/projects/{projectId}/tasks/{taskId}" },
+          "expect": { "status": [200] },
+          "output": { "items": "$.response.body.data", "mapRef": "workItem" },
+          "notes": ["UNCONFIRMED: the single-task route; the task collection route is documented."]
+        }
+      ]
+    },
+    "accept": {
+      "summary": "Crowdin has no accept step. Moving the task to in_progress is the nearest equivalent.",
+      "steps": [
+        {
+          "id": "start",
+          "inputs": {
+            "projectId": "$.input.workItem.ext.crowdin.projectId",
+            "taskId": "$.input.workItem.ext.crowdin.taskId",
+            "patch": { "const": [ { "op": "replace", "path": "/status", "value": "in_progress" } ] }
+          },
+          "call": { "call_template_type": "http", "http_method": "PATCH", "url": "https://api.crowdin.com/api/v2/projects/{projectId}/tasks/{taskId}", "content_type": "application/json", "body_field": "patch" },
+          "expect": { "status": [200] },
+          "output": { "items": "$.response.body.data", "mapRef": "workItem" },
+          "notes": ["UNCONFIRMED: whether an assignee may change the status of their own task. The help center says owners and managers change the status of all tasks."]
+        }
+      ]
+    },
+    "decline": {
+      "unsupported": true,
+      "reason": "Crowdin tasks have no claim, accept or decline over the API; a manager pushes assignments.",
+      "clientAction": "ask_person",
+      "notes": ["The client tells the person to ask the project manager to reassign the task."]
+    },
+    "renewLease": {
+      "unsupported": true,
+      "reason": "Crowdin has no leases.",
+      "clientAction": "skip"
+    },
+    "getPackage": {
+      "summary": "Strings in one scope selector, each a unit with one segment, with the current and the approved translation joined in.",
+      "perSelector": true,
+      "unitFilter": true,
+      "pagination": { "style": "offset", "limitInput": "limit", "offsetInput": "offset", "maxLimit": 500, "stopWhen": "short_page" },
+      "steps": [
+        {
+          "id": "strings",
+          "if": { "$.input.selector.kind": "file", "$.input.units": { "exists": false } },
+          "inputs": {
+            "projectId": "$.input.workItem.ext.crowdin.projectId",
+            "fileId": "$.input.selector.id",
+            "limit": "$.input.limit",
+            "offset": "$.input.offset"
+          },
+          "call": { "call_template_type": "http", "http_method": "GET", "url": "https://api.crowdin.com/api/v2/projects/{projectId}/strings?fileId={fileId}&limit={limit}&offset={offset}" },
+          "expect": { "status": [200] },
+          "output": {
+            "items": "$.response.body.data[*].data",
+            "where": { "$.item.type": "text" },
+            "joins": {
+              "translation": { "from": "$.steps.translations.body.data[*].data", "key": "stringId", "equals": "$.item.id" },
+              "approved": { "from": "$.steps.approved.body.data[*].data", "key": "stringId", "equals": "$.item.id" }
+            },
+            "mapRef": "unit"
+          },
+          "notes": ["UNCONFIRMED: the strings route, its fileId filter, and the string members identifier, text, type, context, maxLength and isHidden (names taken from the editor documentation)."]
+        },
+        {
+          "id": "byId",
+          "if": { "$.input.selector.kind": "strings", "$.input.units": { "exists": false } },
+          "forEach": "$.input.selector.ids[*]",
+          "inputs": { "projectId": "$.input.workItem.ext.crowdin.projectId", "stringId": "$.each" },
+          "call": { "call_template_type": "http", "http_method": "GET", "url": "https://api.crowdin.com/api/v2/projects/{projectId}/strings/{stringId}" },
+          "expect": { "status": [200] },
+          "output": {
+            "items": "$.response.body.data",
+            "where": { "$.item.type": "text" },
+            "joins": {
+              "translation": { "from": "$.steps.translations.body.data[*].data", "key": "stringId", "equals": "$.item.id" },
+              "approved": { "from": "$.steps.approved.body.data[*].data", "key": "stringId", "equals": "$.item.id" }
+            },
+            "mapRef": "unit"
+          },
+          "notes": ["One call per string. Pagination does not apply to this step; a client SHOULD cap the ids per page at the page limit."]
+        },
+        {
+          "id": "reread",
+          "forEach": "$.input.units[*]",
+          "inputs": { "projectId": "$.input.workItem.ext.crowdin.projectId", "stringId": "$.each" },
+          "call": { "call_template_type": "http", "http_method": "GET", "url": "https://api.crowdin.com/api/v2/projects/{projectId}/strings/{stringId}" },
+          "expect": { "status": [200] },
+          "output": {
+            "items": "$.response.body.data",
+            "joins": {
+              "translation": { "from": "$.steps.translations.body.data[*].data", "key": "stringId", "equals": "$.item.id" },
+              "approved": { "from": "$.steps.approved.body.data[*].data", "key": "stringId", "equals": "$.item.id" }
+            },
+            "mapRef": "unit"
+          },
+          "notes": ["Used when the client re-reads named units before a write (spec 15.2)."]
+        },
+        {
+          "id": "translations",
+          "inputs": {
+            "projectId": "$.input.workItem.ext.crowdin.projectId",
+            "languageId": "$.input.workItem.ext.crowdin.targetLanguageId",
+            "stringIds": { "joinWith": ",", "values": { "coalesce": [ { "all": "$.steps.strings.body.data[*].data.id" }, { "all": "$.steps.byId[*].body.data.id" }, { "all": "$.steps.reread[*].body.data.id" } ] } }
+          },
+          "call": { "call_template_type": "http", "http_method": "GET", "url": "https://api.crowdin.com/api/v2/projects/{projectId}/languages/{languageId}/translations?stringIds={stringIds}" },
+          "expect": { "status": [200] },
+          "notes": ["UNCONFIRMED: the language translations route, its stringIds filter, and that it returns one current translation per string with stringId, translationId and text."]
+        },
+        {
+          "id": "approved",
+          "inputs": {
+            "projectId": "$.input.workItem.ext.crowdin.projectId",
+            "languageId": "$.input.workItem.ext.crowdin.targetLanguageId",
+            "stringIds": { "joinWith": ",", "values": { "coalesce": [ { "all": "$.steps.strings.body.data[*].data.id" }, { "all": "$.steps.byId[*].body.data.id" }, { "all": "$.steps.reread[*].body.data.id" } ] } }
+          },
+          "call": { "call_template_type": "http", "http_method": "GET", "url": "https://api.crowdin.com/api/v2/projects/{projectId}/languages/{languageId}/translations?stringIds={stringIds}&approvedOnly=1" },
+          "expect": { "status": [200] },
+          "notes": ["UNCONFIRMED: the approvedOnly filter."]
+        }
+      ],
+      "notes": [
+        "Outputs are evaluated after every step of the page has run, so the string steps can join the translations read after them (spec 14.6).",
+        "Terms, TM matches, style guides and comments are not mapped in this example: the package has no context block. Glossary and TM concordance routes exist and could be added."
+      ]
+    },
+    "deliverSegments": {
+      "summary": "Propose: add a translation (Crowdin keeps it as one more candidate). Commit on a translate step: add a translation. Commit on a review step: approve the delivered or the accepted translation.",
+      "modes": ["propose", "commit"],
+      "proposeAs": "proposal",
+      "staleCheck": "reread",
+      "forEach": "$.input.segments[*]",
+      "steps": [
+        {
+          "id": "add",
+          "if": { "$.each.target": { "exists": true } },
+          "inputs": {
+            "projectId": "$.input.workItem.ext.crowdin.projectId",
+            "translation": {
+              "object": {
+                "stringId": { "number": "$.each.unit" },
+                "languageId": "$.input.workItem.ext.crowdin.targetLanguageId",
+                "text": "$.each.target"
+              }
+            }
+          },
+          "call": { "call_template_type": "http", "http_method": "POST", "url": "https://api.crowdin.com/api/v2/projects/{projectId}/translations", "content_type": "application/json", "body_field": "translation" },
+          "expect": { "status": [200, 201] },
+          "output": { "items": "$.response.body.data", "map": { "proposal": { "template": "{$.item.id}" } } },
+          "notes": [
+            "Documented body members: stringId, languageId, text, pluralCategoryName, addToTm, provider, providerId, isPreTranslated, fields.",
+            "UNCONFIRMED: which of several translations Crowdin shows as the current one after this call; the docs describe votes and approval, not an order."
+          ]
+        },
+        {
+          "id": "approve",
+          "if": { "$.input.mode": "commit", "$.input.workItem.step.kind": { "in": ["review", "approve"] } },
+          "inputs": {
+            "projectId": "$.input.workItem.ext.crowdin.projectId",
+            "approval": {
+              "object": {
+                "translationId": { "number": { "coalesce": ["$.steps.add.body.data.id", "$.each.acceptsProposal", "$.each.current.ext.crowdin.translationId"] } }
+              }
+            }
+          },
+          "call": { "call_template_type": "http", "http_method": "POST", "url": "https://api.crowdin.com/api/v2/projects/{projectId}/approvals", "content_type": "application/json", "body_field": "approval" },
+          "expect": { "status": [200, 201] },
+          "notes": ["Documented: exactly one of translationId or correctionId. The client MUST NOT approve a translation it proposed itself (spec 15.4)."]
+        }
+      ],
+      "notes": [
+        "Writes are one call per segment and Crowdin applies each on its own. A failure part way leaves earlier segments written; the client reports which (spec 15.2).",
+        "attention rejected cannot be stored: removing an approval is not mapped here."
+      ]
+    },
+    "deliverFile": {
+      "unsupported": true,
+      "reason": "This example maps per-string delivery only. Crowdin's translation file import exists but its current route is not documented in the research.",
+      "clientAction": "refuse"
+    },
+    "submit": {
+      "steps": [
+        {
+          "id": "done",
+          "inputs": {
+            "projectId": "$.input.workItem.ext.crowdin.projectId",
+            "taskId": "$.input.workItem.ext.crowdin.taskId",
+            "patch": { "const": [ { "op": "replace", "path": "/status", "value": "done" } ] }
+          },
+          "call": { "call_template_type": "http", "http_method": "PATCH", "url": "https://api.crowdin.com/api/v2/projects/{projectId}/tasks/{taskId}", "content_type": "application/json", "body_field": "patch" },
+          "expect": { "status": [200] },
+          "output": { "items": "$.response.body.data", "mapRef": "workItem" },
+          "notes": ["UNCONFIRMED: whether an assignee may set done on their own task, and whether a task finishes by itself at 100 percent."]
+        }
+      ]
+    },
+    "events": {
+      "via": "poll",
+      "pollOperation": "listWork",
+      "minIntervalSeconds": 60,
+      "synthesizes": ["work.offered", "work.status_changed"],
+      "notes": [
+        "Crowdin project webhooks (task.added, task.statusChanged, string.updated) exist but are unsigned, are sent once with no retry, and need a public URL. A client does not use them.",
+        "source.changed is found only when a re-read shows a changed source (spec 15.6)."
+      ]
+    }
+  }
+}

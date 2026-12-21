@@ -10,7 +10,7 @@
     "status": 200,
     "headers": { "Content-Type": "application/lxcp+json", "Cache-Control": "max-age=3600" },
     "body": {
-      "versions": ["0.1"],
+      "versions": ["0.2"],
       "level": 3,
       "server": {
         "name": "Example TMS",
@@ -19,6 +19,7 @@
       },
       "api": "https://tms.example.com/lxcp",
       "bindings": {
+        "manual": { "url": "https://tms.example.com/lxcp/manual.json" },
         "mcp": { "url": "https://tms.example.com/mcp", "revisions": ["2026-07-28", "2025-11-25"] },
         "utcp": { "url": "https://tms.example.com/lxcp/utcp.json" },
         "openapi": { "url": "https://tms.example.com/lxcp/openapi.json" },

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.1/scope.json",
+  "$id": "https://lxcp.org/schema/0.2/scope.json",
   "title": "Scope (the answer to whoami)",
   "description": "What one credential may do. Every sign-in method resolves to this shape. One credential, one customer.",
   "$comment": "NAME: placeholder name 'lxcp', see common.json.",

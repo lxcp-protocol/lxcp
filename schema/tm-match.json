@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.1/tm-match.json",
+  "$id": "https://lxcp.org/schema/0.2/tm-match.json",
   "title": "Translation memory match (TMX-shaped)",
   "description": "A candidate translation for one segment. Fields follow TMX tu and tuv attributes and the XLIFF 2.2 Translation Candidates module.",
   "$comment": "NAME: placeholder name 'lxcp', see common.json.",

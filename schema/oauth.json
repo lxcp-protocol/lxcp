@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.1/oauth.json",
+  "$id": "https://lxcp.org/schema/0.2/oauth.json",
   "title": "Device sign-in messages (RFC 8628 and RFC 6749), for convenience",
   "description": "These shapes are defined by the RFCs, not by this protocol. Reproduced so tools can validate examples.",
   "$comment": "NAME: placeholder name 'lxcp', see common.json.",

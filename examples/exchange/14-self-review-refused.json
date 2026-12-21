@@ -24,7 +24,7 @@
   },
   "response": {
     "status": 403,
-    "headers": { "Content-Type": "application/problem+json", "lxcp-version": "0.1" },
+    "headers": { "Content-Type": "application/problem+json", "lxcp-version": "0.2" },
     "body": {
       "type": "https://lxcp.org/errors/self_review",
       "title": "An agent cannot accept its own proposal",

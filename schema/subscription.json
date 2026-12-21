@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.1/subscription.json",
+  "$id": "https://lxcp.org/schema/0.2/subscription.json",
   "title": "Webhook subscription",
   "description": "Optional. A request to push events of the credential's scope to an HTTPS URL. The secret is returned once, on creation.",
   "$comment": "NAME: placeholder name 'lxcp', see common.json.",

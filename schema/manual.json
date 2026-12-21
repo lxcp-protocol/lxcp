@@ -1,0 +1,679 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lxcp.org/schema/0.2/manual.json",
+  "title": "LXCP manual",
+  "description": "Directions an LXCP client follows to do translation work through a tool's existing native API. A manual is public, holds no credential, and is read by the client, which then calls the native API directly. With binding 'native' the tool implements the LXCP HTTP binding itself and the manual is an identity mapping.",
+  "$comment": "NAME: placeholder name 'lxcp', see common.json. Each step's 'call' is a UTCP HTTP call template (bindings/utcp.md); field names there are UNCONFIRMED against a published UTCP 1.0.x schema.",
+  "type": "object",
+  "required": ["lxcpManual", "manualVersion", "binding", "tool", "publisher", "hosts", "verification"],
+  "properties": {
+    "lxcpManual": {
+      "description": "The LXCP version this manual is written for. Its presence tells a client that a document is a manual, not a discovery card.",
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$"
+    },
+    "manualVersion": {
+      "description": "Version of this manual document (semantic versioning). Changes whenever the manual changes.",
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([-+][0-9A-Za-z.-]+)?$"
+    },
+    "utcp_version": {
+      "description": "OPTIONAL. Present when the publisher also intends the manual to be read by UTCP clients (bindings/utcp.md).",
+      "type": "string",
+      "maxLength": 32
+    },
+    "binding": {
+      "description": "mapped: operations are mapped onto the tool's native API by this manual. native: the tool implements the LXCP HTTP binding; operations are the identity mapping and are not listed.",
+      "type": "string",
+      "enum": ["mapped", "native"]
+    },
+    "tool": {
+      "description": "The tool whose API this manual describes.",
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "maxLength": 200 },
+        "edition": { "type": "string", "maxLength": 200, "description": "Product edition or deployment kind, when the API differs between them." },
+        "apiVersion": { "type": "string", "maxLength": 64, "description": "The native API version the manual targets." },
+        "docs": { "type": "string", "format": "uri", "description": "The tool's public API documentation." }
+      }
+    },
+    "publisher": {
+      "description": "Who wrote and publishes this manual. A client shows this to the person before first use of a manual that is not published by the tool's vendor.",
+      "type": "object",
+      "required": ["name", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "maxLength": 200 },
+        "kind": {
+          "type": "string",
+          "enum": ["tool_vendor", "operator", "third_party"],
+          "description": "tool_vendor: the maker of the tool. operator: whoever runs this install of the tool. third_party: anyone else, for example a community registry."
+        },
+        "url": { "type": "string", "format": "uri" },
+        "contact": { "type": "string", "maxLength": 300 }
+      }
+    },
+    "hosts": {
+      "description": "Every host the manual's calls may reach, as host names or patterns with one leading '*.' label. A client MUST NOT send a credential to a host not matched here.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "pattern": "^(\\*\\.)?[A-Za-z0-9_.-]+(:[0-9]+)?$", "maxLength": 253 }
+    },
+    "verification": {
+      "description": "How far this manual has been checked.",
+      "type": "object",
+      "required": ["status"],
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["docs_only", "tested"],
+          "description": "docs_only: written from public documentation, never run. tested: a reference client completed the workflow against a live install (see report)."
+        },
+        "date": { "type": "string", "format": "date" },
+        "report": { "type": "string", "format": "uri" }
+      }
+    },
+    "api": {
+      "description": "native: base URL of the LXCP HTTP binding.",
+      "type": "string",
+      "format": "uri"
+    },
+    "card": {
+      "description": "native: URL of the discovery card.",
+      "type": "string",
+      "format": "uri"
+    },
+    "openapi": {
+      "description": "native: URL of the OpenAPI document the server serves, if any.",
+      "type": "string",
+      "format": "uri"
+    },
+    "variables": {
+      "description": "Values the client fills from its own configuration, written ${NAME} in templates (the UTCP variable form). LXCP_TOKEN is reserved for the credential and need not be declared.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Z][A-Z0-9_]{0,63}$" },
+      "additionalProperties": { "$ref": "#/$defs/variable" }
+    },
+    "signIn": {
+      "description": "The sign-in menu, in the tool's own terms. Each entry says how the credential is sent on every call.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/signInEntry" }
+    },
+    "customer": {
+      "description": "How the client tells which customer a work item belongs to, so that one LXCP credential never mixes customers (spec 15.3).",
+      "$ref": "#/$defs/customerBinding"
+    },
+    "content": {
+      "description": "How segment text in the native API relates to LXCP content (spec 7.3).",
+      "type": "object",
+      "required": ["format"],
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": ["xliff2_inline", "plain_text", "vendor_markup"],
+          "description": "xliff2_inline: already LXCP content. plain_text: escape for XML, no inline codes. vendor_markup: the tool's own tag notation; the client passes it through unchanged and keeps every tag."
+        },
+        "notes": { "$ref": "#/$defs/notes" }
+      }
+    },
+    "capabilities": {
+      "description": "What works through this manual, in the card's terms.",
+      "$ref": "card.json#/$defs/capabilities"
+    },
+    "enforcement": {
+      "description": "Who enforces each safety duty when working through this manual. 'client' means the LXCP client does it and the tool does not check (spec 15). For binding native every member is 'server'.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "staleWrites": { "$ref": "#/$defs/enforcer" },
+        "allOrNothing": { "$ref": "#/$defs/enforcer" },
+        "idempotency": { "$ref": "#/$defs/enforcer" },
+        "selfReview": { "$ref": "#/$defs/enforcer" },
+        "customerIsolation": { "$ref": "#/$defs/enforcer" },
+        "lockedSegments": { "$ref": "#/$defs/enforcer" },
+        "receipts": { "$ref": "#/$defs/enforcer" }
+      }
+    },
+    "statusTables": {
+      "description": "Named mapping tables from native values to LXCP values. Rows are tried in order; the first whose conditions all hold wins.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$" },
+      "additionalProperties": { "$ref": "#/$defs/statusTable" }
+    },
+    "maps": {
+      "description": "Named field maps that several outputs share (outputMapping.mapRef), for example one work item map used by listWork and getWorkItem.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$" },
+      "additionalProperties": { "$ref": "#/$defs/fieldMap" }
+    },
+    "operations": {
+      "description": "binding mapped: every core operation, either mapped or marked unsupported.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "whoami": { "$ref": "#/$defs/operationOrUnsupported" },
+        "listWork": { "$ref": "#/$defs/operationOrUnsupported" },
+        "getWorkItem": { "$ref": "#/$defs/operationOrUnsupported" },
+        "accept": { "$ref": "#/$defs/operationOrUnsupported" },
+        "decline": { "$ref": "#/$defs/operationOrUnsupported" },
+        "renewLease": { "$ref": "#/$defs/operationOrUnsupported" },
+        "getPackage": { "$ref": "#/$defs/operationOrUnsupported" },
+        "deliverSegments": { "$ref": "#/$defs/operationOrUnsupported" },
+        "deliverFile": { "$ref": "#/$defs/operationOrUnsupported" },
+        "submit": { "$ref": "#/$defs/operationOrUnsupported" },
+        "events": { "$ref": "#/$defs/operationOrUnsupported" }
+      }
+    },
+    "notes": { "$ref": "#/$defs/notes" },
+    "ext": { "$ref": "common.json#/$defs/ext" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "binding": { "const": "mapped" } } },
+      "then": {
+        "required": ["signIn", "customer", "content", "capabilities", "enforcement", "operations"],
+        "properties": { "operations": { "required": ["whoami", "listWork", "getWorkItem", "accept", "decline", "getPackage", "deliverSegments", "deliverFile", "submit", "events"] } }
+      }
+    },
+    {
+      "if": { "properties": { "binding": { "const": "native" } } },
+      "then": {
+        "required": ["api", "card"],
+        "not": { "anyOf": [ { "required": ["operations"] }, { "required": ["statusTables"] } ] }
+      }
+    }
+  ],
+  "$defs": {
+    "notes": {
+      "description": "Plain sentences for implementers. A fact the publisher could not confirm starts with 'UNCONFIRMED:'.",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "maxLength": 2000 }
+    },
+    "enforcer": { "type": "string", "enum": ["server", "client", "tool", "none"] },
+    "variable": {
+      "type": "object",
+      "required": ["description"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "type": "string", "maxLength": 500 },
+        "required": { "type": "boolean" },
+        "secret": { "type": "boolean", "description": "true: the client keeps the value in its credential store, never in a file or a log." },
+        "default": { "type": "string", "maxLength": 500 },
+        "example": { "type": "string", "maxLength": 500 }
+      }
+    },
+    "jsonPath": {
+      "description": "An RFC 9535 JSONPath query over the evaluation context: $.vars, $.input, $.steps.<id>, $.response, $.item, $.each, $.join.<name> (spec 14.6).",
+      "type": "string",
+      "pattern": "^\\$",
+      "maxLength": 1000
+    },
+    "valueExpr": {
+      "description": "How to compute one value (spec 14.6). A string starting with $ is a JSONPath; the first match is the value.",
+      "oneOf": [
+        { "$ref": "#/$defs/jsonPath" },
+        {
+          "type": "object", "required": ["const"], "additionalProperties": false,
+          "properties": { "const": {} }
+        },
+        {
+          "type": "object", "required": ["template"], "additionalProperties": false,
+          "properties": { "template": { "type": "string", "maxLength": 2000, "description": "A string with {<JSONPath>} parts, each replaced by its value as text." } }
+        },
+        {
+          "type": "object", "required": ["object"], "additionalProperties": false,
+          "properties": { "object": { "type": "object", "additionalProperties": { "$ref": "#/$defs/valueExpr" } } }
+        },
+        {
+          "type": "object", "required": ["array"], "additionalProperties": false,
+          "properties": { "array": { "type": "array", "items": { "$ref": "#/$defs/valueExpr" } } }
+        },
+        {
+          "type": "object", "required": ["list", "forEach"], "additionalProperties": false,
+          "properties": {
+            "list": { "$ref": "#/$defs/valueExpr" },
+            "forEach": { "$ref": "#/$defs/jsonPath" },
+            "where": { "$ref": "#/$defs/condition" }
+          }
+        },
+        {
+          "type": "object", "required": ["lookup", "from"], "additionalProperties": false,
+          "properties": {
+            "lookup": { "type": "string", "description": "Name of a status table." },
+            "from": { "$ref": "#/$defs/valueExpr", "description": "The object the table's conditions are tested against; it becomes $.item inside the table." },
+            "field": { "type": "string", "description": "Return only this member of the matched row's set." }
+          }
+        },
+        {
+          "type": "object", "required": ["all"], "additionalProperties": false,
+          "properties": { "all": { "$ref": "#/$defs/jsonPath", "description": "Every match, as a list." } }
+        },
+        {
+          "type": "object", "required": ["coalesce"], "additionalProperties": false,
+          "properties": { "coalesce": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/valueExpr" } } }
+        },
+        {
+          "type": "object", "required": ["hash"], "additionalProperties": false,
+          "properties": { "hash": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/valueExpr" }, "description": "Lowercase hex SHA-256 of the RFC 8785 canonical JSON of the listed values, as one array." } }
+        },
+        {
+          "type": "object", "required": ["languageTag"], "additionalProperties": false,
+          "properties": { "languageTag": { "$ref": "#/$defs/valueExpr", "description": "A native language code turned into BCP 47 form: underscores become hyphens (en_us becomes en-us)." } }
+        },
+        {
+          "type": "object", "required": ["number"], "additionalProperties": false,
+          "properties": { "number": { "$ref": "#/$defs/valueExpr", "description": "The value as a JSON number (for native ids that are integers)." } }
+        },
+        {
+          "type": "object", "required": ["joinWith"], "additionalProperties": false,
+          "properties": { "joinWith": { "type": "string", "maxLength": 10 }, "values": { "$ref": "#/$defs/valueExpr" } },
+          "description": "Join a list of values into one string with the given separator."
+        }
+      ]
+    },
+    "matcher": {
+      "description": "A literal value to compare for equality, or one test.",
+      "anyOf": [
+        { "type": ["string", "number", "boolean", "null"] },
+        {
+          "type": "object", "minProperties": 1, "maxProperties": 1, "additionalProperties": false,
+          "properties": {
+            "in": { "type": "array", "items": { "type": ["string", "number", "boolean", "null"] } },
+            "notIn": { "type": "array", "items": { "type": ["string", "number", "boolean", "null"] } },
+            "exists": { "type": "boolean" },
+            "eqPath": { "$ref": "#/$defs/jsonPath" },
+            "neqPath": { "$ref": "#/$defs/jsonPath" }
+          }
+        }
+      ]
+    },
+    "condition": {
+      "description": "Every member must hold. Member names are JSONPath queries; values are matchers.",
+      "type": "object",
+      "propertyNames": { "pattern": "^\\$" },
+      "additionalProperties": { "$ref": "#/$defs/matcher" }
+    },
+    "utcpAuth": {
+      "description": "UTCP auth object. Secrets appear only as ${VARIABLE} references.",
+      "type": "object",
+      "required": ["auth_type"],
+      "additionalProperties": false,
+      "properties": {
+        "auth_type": { "type": "string", "enum": ["api_key", "basic", "oauth2"] },
+        "api_key": { "type": "string", "pattern": "\\$\\{[A-Z][A-Z0-9_]*\\}", "maxLength": 500 },
+        "var_name": { "type": "string", "maxLength": 200 },
+        "location": { "type": "string", "enum": ["header", "query", "cookie"] },
+        "username": { "type": "string", "maxLength": 500 },
+        "password": { "type": "string", "pattern": "\\$\\{[A-Z][A-Z0-9_]*\\}", "maxLength": 500 },
+        "token_url": { "type": "string", "maxLength": 2000 },
+        "client_id": { "type": "string", "maxLength": 500 },
+        "client_secret": { "type": "string", "pattern": "\\$\\{[A-Z][A-Z0-9_]*\\}", "maxLength": 500 },
+        "scope": { "type": "string", "maxLength": 1000 }
+      }
+    },
+    "callTemplate": {
+      "description": "A UTCP HTTP call template. {name} in url is filled from the step's inputs; ${NAME} from variables. Input names listed in body_field and header_fields become the body and headers.",
+      "type": "object",
+      "required": ["call_template_type", "http_method", "url"],
+      "additionalProperties": false,
+      "properties": {
+        "call_template_type": { "const": "http" },
+        "http_method": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+        "url": { "type": "string", "pattern": "^https://", "maxLength": 2000 },
+        "content_type": { "type": "string", "maxLength": 200 },
+        "body_field": { "type": "string", "maxLength": 100 },
+        "header_fields": { "type": "array", "items": { "type": "string", "maxLength": 100 } },
+        "headers": { "type": "object", "additionalProperties": { "type": "string", "maxLength": 1000 } },
+        "auth": { "$ref": "#/$defs/utcpAuth" }
+      }
+    },
+    "fieldMap": {
+      "description": "LXCP member (dotted path into the LXCP object, for example step.kind or ext.example.id) to value. A member whose value is null or missing is left out.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_-]+)*$" },
+      "additionalProperties": { "$ref": "#/$defs/valueExpr" }
+    },
+    "outputMapping": {
+      "description": "How a step's answer becomes LXCP data.",
+      "type": "object",
+      "additionalProperties": false,
+      "not": { "required": ["map", "mapRef"] },
+      "properties": {
+        "items": { "$ref": "#/$defs/jsonPath", "description": "For lists: the native items, each bound to $.item. Absent: one object, $.item is the response body." },
+        "expand": { "$ref": "#/$defs/jsonPath", "description": "Make one LXCP object per match inside each item (bound to $.each), for example one work item per language of a multi-language task." },
+        "where": { "$ref": "#/$defs/condition", "description": "Keep only items (or expansions) for which this holds." },
+        "joins": {
+          "type": "object",
+          "description": "Per item, find one element of another list by key. Bound to $.join.<name>, or null when none matches.",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["from", "key", "equals"],
+            "additionalProperties": false,
+            "properties": {
+              "from": { "$ref": "#/$defs/jsonPath" },
+              "key": { "type": "string", "pattern": "^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$" },
+              "equals": { "$ref": "#/$defs/valueExpr" }
+            }
+          }
+        },
+        "map": { "$ref": "#/$defs/fieldMap" },
+        "mapRef": { "type": "string", "description": "Name of a shared map in the manual's maps, used instead of map." },
+        "next": { "$ref": "#/$defs/valueExpr", "description": "Native cursor for the next page, or null." }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": ["id", "call"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$" },
+        "if": { "$ref": "#/$defs/condition", "description": "Run this step only when the condition holds." },
+        "forEach": { "$ref": "#/$defs/jsonPath", "description": "Run this step once per match, bound to $.each." },
+        "inputs": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$" },
+          "additionalProperties": { "$ref": "#/$defs/valueExpr" }
+        },
+        "call": { "$ref": "#/$defs/callTemplate" },
+        "expect": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "status": { "type": "array", "items": { "type": "integer", "minimum": 100, "maximum": 599 } } }
+        },
+        "setVars": {
+          "description": "Values remembered for later calls, as $.vars.<name>, for the life of the credential.",
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/valueExpr" }
+        },
+        "output": { "$ref": "#/$defs/outputMapping" },
+        "notes": { "$ref": "#/$defs/notes" }
+      }
+    },
+    "pagination": {
+      "type": "object",
+      "required": ["style"],
+      "additionalProperties": false,
+      "properties": {
+        "style": { "type": "string", "enum": ["none", "offset", "page", "cursor", "index_range"] },
+        "limitInput": { "type": "string" },
+        "offsetInput": { "type": "string" },
+        "pageInput": { "type": "string" },
+        "cursorInput": { "type": "string" },
+        "fromInput": { "type": "string", "description": "index_range: the input holding the first index." },
+        "toInput": { "type": "string", "description": "index_range: the input holding the last index (inclusive)." },
+        "firstPage": { "type": "integer", "minimum": 0, "maximum": 1 },
+        "maxLimit": { "type": "integer", "minimum": 1 },
+        "stopWhen": { "type": "string", "enum": ["short_page", "empty_page", "next_null"] }
+      }
+    },
+    "unsupported": {
+      "type": "object",
+      "required": ["unsupported", "reason", "clientAction"],
+      "additionalProperties": false,
+      "properties": {
+        "unsupported": { "const": true },
+        "reason": { "type": "string", "maxLength": 1000 },
+        "clientAction": {
+          "type": "string",
+          "enum": ["skip", "refuse", "ask_person"],
+          "description": "skip: treat the operation as done with no call (for example accept on a tool with no accept step). refuse: report unsupported. ask_person: tell the person what to do in the tool's own interface."
+        },
+        "notes": { "$ref": "#/$defs/notes" }
+      }
+    },
+    "fileRoundTrip": {
+      "description": "Recipe for tools that take work back only as a bilingual file: download it, edit it, upload it.",
+      "type": "object",
+      "required": ["format", "download", "edit", "upload"],
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "type": "object",
+          "required": ["mediaType"],
+          "additionalProperties": false,
+          "properties": {
+            "mediaType": { "type": "string", "maxLength": 200 },
+            "dialect": { "$ref": "common.json#/$defs/prefixedValue" },
+            "base": { "type": "string", "enum": ["xliff-1.2", "xliff-2.0", "xliff-2.1", "xliff-2.2", "other"] }
+          }
+        },
+        "download": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } },
+        "edit": {
+          "type": "object",
+          "required": ["unit", "segmentId", "target", "writes"],
+          "additionalProperties": false,
+          "properties": {
+            "unit": { "type": "string", "maxLength": 500, "description": "XPath 1.0 (with the namespaces below) selecting each translatable element." },
+            "namespaces": { "type": "object", "additionalProperties": { "type": "string", "format": "uri" } },
+            "segmentId": { "type": "string", "maxLength": 500, "description": "XPath relative to the unit giving the id that equals the LXCP segment's ext key (see matchOn)." },
+            "matchOn": { "type": "string", "maxLength": 200, "description": "The LXCP segment member, as a dotted path, whose value equals segmentId." },
+            "target": { "type": "string", "maxLength": 500, "description": "XPath relative to the unit of the element whose content the client replaces." },
+            "writes": {
+              "type": "array",
+              "description": "Attribute values to set per delivered segment. The first row whose condition holds is applied.",
+              "items": {
+                "type": "object",
+                "required": ["set"],
+                "additionalProperties": false,
+                "properties": {
+                  "when": { "$ref": "#/$defs/condition" },
+                  "set": { "type": "object", "additionalProperties": { "$ref": "#/$defs/valueExpr" } },
+                  "notes": { "$ref": "#/$defs/notes" }
+                }
+              }
+            },
+            "provenance": {
+              "type": "string",
+              "enum": ["none", "xliff_note", "its_provenance"],
+              "description": "Where the client MAY record the receipt inside the file, if the format allows."
+            },
+            "notes": { "$ref": "#/$defs/notes" }
+          }
+        },
+        "upload": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } },
+        "notes": { "$ref": "#/$defs/notes" }
+      }
+    },
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "summary": { "type": "string", "maxLength": 500 },
+        "forEach": { "$ref": "#/$defs/jsonPath", "description": "Run all steps once per match (bound to $.each), for example once per delivered segment. Inside one run, $.steps holds that run's answers." },
+        "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } },
+        "pagination": { "$ref": "#/$defs/pagination" },
+        "perSelector": { "type": "boolean", "description": "getPackage: the client calls the operation once per scope selector ($.input.selector) and concatenates the units in order." },
+        "unitFilter": { "type": "boolean", "description": "getPackage: $.input.units (unit ids) narrows the read, for re-reads before a write." },
+        "modes": { "type": "array", "items": { "type": "string", "enum": ["propose", "commit"] } },
+        "proposeAs": {
+          "type": "string",
+          "enum": ["proposal", "unconfirmed_target"],
+          "description": "How mode propose shows in the tool: a separate candidate that leaves the current target alone, or an unconfirmed target that replaces it."
+        },
+        "maxSegments": { "type": "integer", "minimum": 1 },
+        "staleCheck": {
+          "type": "string",
+          "enum": ["native_precondition", "reread"],
+          "description": "native_precondition: the tool refuses a write whose expected value is old. reread: the client re-reads the segments right before writing (spec 15.2)."
+        },
+        "fileRoundTrip": { "$ref": "#/$defs/fileRoundTrip" },
+        "via": {
+          "type": "string",
+          "enum": ["poll", "native_feed"],
+          "description": "events: poll means the client synthesizes events by comparing successive reads of pollOperation."
+        },
+        "pollOperation": { "type": "string", "enum": ["listWork", "getWorkItem"] },
+        "minIntervalSeconds": { "type": "integer", "minimum": 5 },
+        "synthesizes": { "type": "array", "items": { "type": "string", "maxLength": 100 } },
+        "notes": { "$ref": "#/$defs/notes" }
+      },
+      "anyOf": [
+        { "required": ["steps"] },
+        { "required": ["fileRoundTrip"] },
+        { "required": ["via"], "properties": { "via": { "const": "poll" } } }
+      ]
+    },
+    "operationOrUnsupported": {
+      "oneOf": [
+        { "$ref": "#/$defs/unsupported" },
+        { "$ref": "#/$defs/operation" }
+      ]
+    },
+    "signInEntry": {
+      "type": "object",
+      "required": ["id", "method"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$" },
+        "method": { "type": "string", "enum": ["api_key", "personal_token", "device_code", "oauth"] },
+        "label": { "type": "string", "maxLength": 200 },
+        "howToObtain": { "type": "string", "maxLength": 1000 },
+        "createUrl": { "type": "string", "format": "uri" },
+        "auth": { "$ref": "#/$defs/utcpAuth", "description": "How the credential is sent on every call. The client puts the credential (or the exchanged token) in ${LXCP_TOKEN}." },
+        "tokenExchange": {
+          "description": "OPTIONAL. Calls that turn the stored credential into a short-lived access token before use.",
+          "type": "object",
+          "required": ["steps", "accessToken"],
+          "additionalProperties": false,
+          "properties": {
+            "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } },
+            "accessToken": { "$ref": "#/$defs/valueExpr" },
+            "expiresIn": { "$ref": "#/$defs/valueExpr" }
+          }
+        },
+        "resourceMetadata": { "type": "string", "format": "uri" },
+        "authorizationEndpoint": { "type": "string", "format": "uri" },
+        "tokenEndpoint": { "type": "string", "format": "uri" },
+        "notes": { "$ref": "#/$defs/notes" }
+      }
+    },
+    "customerBinding": {
+      "type": "object",
+      "required": ["key"],
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/valueExpr",
+          "description": "Evaluated on each native work item ($.item) during listWork and getWorkItem; the value identifies the customer."
+        },
+        "credentialSpansCustomers": {
+          "type": "boolean",
+          "description": "true when one native credential can reach work of several customers. The client must then bind each LXCP credential to one key value and drop other work items (spec 15.3)."
+        },
+        "notes": { "$ref": "#/$defs/notes" }
+      }
+    },
+    "statusTable": {
+      "type": "object",
+      "required": ["kind", "rows"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "type": "string", "enum": ["workItemStatus", "segmentStatus", "stepKind", "projectStatus"] },
+        "rows": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["when", "set"],
+            "additionalProperties": false,
+            "properties": {
+              "when": { "$ref": "#/$defs/condition" },
+              "set": { "type": "object" },
+              "notes": { "$ref": "#/$defs/notes" }
+            }
+          }
+        },
+        "default": { "type": "object", "description": "Used when no row matches. Absent: an unmatched value is an error the client reports." },
+        "notes": { "$ref": "#/$defs/notes" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "workItemStatus" } } },
+          "then": {
+            "properties": {
+              "rows": { "items": { "properties": { "set": { "$ref": "#/$defs/setWorkItemStatus" } } } },
+              "default": { "$ref": "#/$defs/setWorkItemStatus" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "segmentStatus" } } },
+          "then": {
+            "properties": {
+              "rows": { "items": { "properties": { "set": { "$ref": "#/$defs/setSegmentStatus" } } } },
+              "default": { "$ref": "#/$defs/setSegmentStatus" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "stepKind" } } },
+          "then": {
+            "properties": {
+              "rows": { "items": { "properties": { "set": { "$ref": "#/$defs/setStepKind" } } } },
+              "default": { "$ref": "#/$defs/setStepKind" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "projectStatus" } } },
+          "then": {
+            "properties": {
+              "rows": { "items": { "properties": { "set": { "$ref": "#/$defs/setProjectStatus" } } } },
+              "default": { "$ref": "#/$defs/setProjectStatus" }
+            }
+          }
+        }
+      ]
+    },
+    "setWorkItemStatus": {
+      "type": "object",
+      "required": ["status"],
+      "additionalProperties": false,
+      "properties": {
+        "status": { "$ref": "common.json#/$defs/workItemStatus" },
+        "outcome": {
+          "type": "string",
+          "anyOf": [ { "enum": ["done", "returned"] }, { "$ref": "common.json#/$defs/prefixedValue" } ]
+        },
+        "subState": { "$ref": "common.json#/$defs/prefixedValue" },
+        "event": {
+          "type": "string",
+          "enum": ["declined", "lease_expired"],
+          "description": "The native value is really an event (spec 6.3): the client reports the event, then the status."
+        },
+        "hide": { "type": "boolean", "description": "true: the work item is no longer the caller's; leave it out of the work list." }
+      }
+    },
+    "setSegmentStatus": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "state": { "$ref": "common.json#/$defs/segmentState" },
+        "attention": { "$ref": "common.json#/$defs/attention" },
+        "locked": { "type": "boolean" },
+        "excluded": { "type": "boolean" },
+        "subState": { "$ref": "common.json#/$defs/prefixedValue" }
+      }
+    },
+    "setStepKind": {
+      "type": "object",
+      "required": ["kind"],
+      "additionalProperties": false,
+      "properties": { "kind": { "$ref": "common.json#/$defs/stepKind" } }
+    },
+    "setProjectStatus": {
+      "type": "object",
+      "required": ["status"],
+      "additionalProperties": false,
+      "properties": {
+        "status": { "type": "string", "enum": ["pending", "open", "completed", "cancelled"] },
+        "subState": { "$ref": "common.json#/$defs/prefixedValue" }
+      }
+    }
+  }
+}

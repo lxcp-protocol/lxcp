@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.1/work-package.json",
+  "$id": "https://lxcp.org/schema/0.2/work-package.json",
   "title": "Work package page",
   "description": "What a worker pulls: units with segments, and on the first page the context. Paged by units.",
   "$comment": "NAME: placeholder name 'lxcp', see common.json.",

@@ -12,7 +12,7 @@
       "Content-Type": "application/problem+json",
       "WWW-Authenticate": "Bearer resource_metadata=\"https://tms.example.com/.well-known/oauth-protected-resource\"",
       "Link": "<https://tms.example.com/.well-known/lxcp>; rel=\"describedby\"",
-      "lxcp-version": "0.1"
+      "lxcp-version": "0.2"
     },
     "body": {
       "type": "https://lxcp.org/errors/unauthenticated",
