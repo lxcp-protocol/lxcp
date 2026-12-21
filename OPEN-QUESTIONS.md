@@ -1,9 +1,11 @@
-# Open questions for 0.1 and 0.2
+# Open questions
 
 > **NAME note.** "Localization Exchange and Context Protocol" and `lxcp` are placeholders (see README.md).
 
 Everything undecided, each with a recommended answer. Items marked **(draft decision)** are already written into
-spec 0.1 that way and can be reversed cheaply now; the rest are left out of 0.1.
+the spec that way and can be reversed cheaply now; the rest are left out. Questions 1 to 35 were raised with 0.1;
+where they said "0.2" for a later addition, that now reads "0.3", since 0.2 was spent on the manual-first change.
+Questions 36 onward are new in 0.2.
 
 ## Name and identity
 
@@ -70,16 +72,16 @@ spec 0.1 that way and can be reversed cheaply now; the rest are left out of 0.1.
     server stores them as rules.
 
 17. **Plurals, gender and select content** (XLIFF 2.2 Plural, Gender and Select module; string tools use plural
-    maps). Recommendation: 0.2 optional extension that carries plural forms in the XLIFF 2.2 module shape; until then
+    maps). Recommendation: 0.3 optional extension that carries plural forms in the XLIFF 2.2 module shape; until then
     adapters for string tools expose each plural form as its own segment.
 
 18. **Several candidate translations with votes** (Crowdin, Weblate). Recommendation: out; core has one target plus
     proposals and matches. Votes stay vendor-side (`ext`).
 
-19. **Creating comments and queries** (a worker asking the customer a question). Recommendation: 0.2, optional
+19. **Creating comments and queries** (a worker asking the customer a question). Recommendation: 0.3, optional
     `POST /work-items/{id}/comments` with the same comment shape; it is the most requested missing write.
 
-20. **QA issues** (beyond the optional `qa.completed` counts). Recommendation: 0.2 optional object with `category`
+20. **QA issues** (beyond the optional `qa.completed` counts). Recommendation: 0.3 optional object with `category`
     (free string), `severity` (`neutral`, `minor`, `major`, `critical`), `segment`, `message`; the taxonomy is named,
     not fixed.
 
@@ -91,14 +93,14 @@ spec 0.1 that way and can be reversed cheaply now; the rest are left out of 0.1.
     Recommendation: keep; add `release` only if a server needs "give back but keep my commits".
 
 23. **Live TM and termbase lookup** (concordance search). Recommendation: out of 0.1; the package carries matches and
-    terms. Consider an optional lookup operation in 0.2 if agents need more than the package gives.
+    terms. Consider an optional lookup operation in 0.3 if agents need more than the package gives.
 
 24. **Optional sign-in extras:** OAuth client credentials (service integrations) and capability links (a link that
-    is itself a short-lived key for one work item). Recommendation: allow client credentials in 0.2 as a fifth menu
+    is itself a short-lived key for one work item). Recommendation: allow client credentials in 0.3 as a fifth menu
     entry; never allow capability links that reach more than one work item or live longer than 24 hours.
 
 25. **A customer "no AI" flag.** Some customers forbid sending their text to AI services. Recommendation: add an
-    optional core member in 0.2 (`workItem.aiPolicy`: `allowed`, `local_only`, `forbidden`), because a client must
+    optional core member in 0.3 (`workItem.aiPolicy`: `allowed`, `local_only`, `forbidden`), because a client must
     see it before it sends anything to a model; until then servers state it as a style instruction.
 
 26. **Reference files inline.** 0.1 links to them. Recommendation: keep links; the package folder can copy them in.
@@ -111,20 +113,106 @@ spec 0.1 that way and can be reversed cheaply now; the rest are left out of 0.1.
 28. **Which MCP revisions a level 3 server must serve** (2026-07-28 stateless, 2025-11-25). Recommendation: require
     neither; require that the card states the revisions served, and test the binding on what it states.
 
-29. **UTCP field names** are unconfirmed against a published UTCP 1.0.x schema. Recommendation: verify before the
-    first public release, and generate the manual from the OpenAPI file.
+29. **UTCP field names** are unconfirmed against a published UTCP 1.0.x schema, and since 0.2 every LXCP manual
+    uses UTCP call templates. Recommendation: verify every point listed in `bindings/utcp.md` section 5 before the
+    first public release; a wrong field name now breaks every manual, not just an optional binding.
 
 30. **XLIFF 2.2 mapping details** marked UNCONFIRMED in `mappings/xliff-2.2.md` (metadata group placement and ids,
     `mtc:match` children, ITS `provRef`). Recommendation: validate the example file with an XLIFF 2.2 validator
-    and fix the mapping before 0.2.
+    and fix the mapping before 0.3.
 
 31. **Conformance suite runner.** The checklists exist; the runner does not. Recommendation: a small runner with a
     mock server (for client tests) and a fixture seeding hook (for server tests), published with the first
     reference implementation; the report format in `conformance/README.md`.
 
-32. **"Compatible" mark and trademark policy.** Recommendation: allow "implements <name> 0.1 level N" for anyone who
+32. **"Compatible" mark and trademark policy.** Recommendation: allow "implements <name> 0.2 level N" for anyone who
     publishes a passing report; reserve "<name> compatible" for level 3 and write the policy when the name is
     registered.
+
+## Manual first (new in 0.2)
+
+The 2026-12-20 founder decision made the manual the core and the native binding optional. These questions follow
+from it.
+
+36. **How big the mapping language may grow.** The manual uses RFC 9535 JSONPath plus twelve small constructs
+    (spec 14.6). Real tools will want string replacement, date rewriting (offsets without a colon), arithmetic on
+    indexes and conditional joins. Alternatives: adopt JSONata or JMESPath whole, or allow embedded code.
+    Recommendation: keep the small set and no code. When a tool needs more, mark the operation unsupported or
+    explain in `notes`; add a construct only when three independent manuals need it, each with a check in
+    `tools/check.py`. Embedded code would turn a manual into a program a client must sandbox.
+
+37. **Trust in third-party manuals.** A manual decides where the credential goes, so a registry manual is a trust
+    decision. Options: hosts allowlist only; hosts plus the person's confirmation; signed manuals. Recommendation:
+    for 0.2, the `hosts` list checked on every call, confirmation of publisher and hosts before first use, and
+    pinning by SHA-256 (spec 15.7, all already in the text). Add signatures (for example Sigstore over the manual
+    bytes) when a registry exists, and let a vendor claim a registry entry by serving the same manual at its
+    well-known location.
+
+38. **Where community manuals live.** Recommendation: a separate public repository (for example
+    `lxcp-protocol/manuals`), one folder per tool, CI running the MV checks on every pull request, each entry with
+    its verification status and run report. No hosted service until there is demand. The spec repository keeps only
+    the examples.
+
+39. **Proposals differ per tool.** Some tools keep candidates beside the current translation, some have only an
+    unconfirmed target, some neither. 0.2 adds `proposeAs` (`proposal`, `unconfirmed_target`). Open: whether a
+    tool with neither should allow `propose` at all. Recommendation: no; a manual for such a tool offers only
+    `commit`, and a propose-only agent cannot deliver there, which is the honest answer.
+
+40. **Partial writes.** Per-segment native writes cannot be all or nothing. Options: add a `partial` outcome to
+    `schema/delivery-response.json`; or keep the response and report the failure as an error listing what was
+    written. Recommendation: add an optional `partial: true` with `written[]` and `notWritten[]` to the error body in
+    0.3, after one manual client has run into it; until then the client reports it in its own log and to the person.
+
+41. **Revisions synthesized by the client.** Most tools have no segment revision, so manuals use a `hash` over the
+    segment's values. Two manuals for one tool could hash different fields and disagree. Recommendation: keep
+    revisions opaque and per manual (a client never compares revisions across manuals), and recommend hashing
+    source, target, every status field and the tool's modification time when it has one.
+
+42. **Synthesized events.** Polling can produce `work.offered` and `work.status_changed`, and `source.changed` only on
+    a re-read. Open: whether a manual client must poll packages to find source changes. Recommendation: no; a client
+    re-reads before every write anyway (spec 15.2), which catches the change where it matters. Document a default
+    poll interval of 60 seconds and never faster than the tool's stated rate limits.
+
+43. **Vendor webhooks.** Many tools have webhooks, mostly unsigned and needing a public URL. Recommendation: leave
+    them out of manuals in 0.2. Reconsider an optional `webhooks` recipe when a relay pattern (a small hosted
+    receiver the person runs, which then is a server again) is shown to be worth its cost.
+
+44. **Where client receipts live and how they travel.** Recommendation: a local JSON Lines log per customer and work
+    item is REQUIRED (spec 15.5); putting the receipt inside a returned file is OPTIONAL. Define a small receipt
+    export (`receipts.jsonl` in the package folder's `result/`, as level 0 already allows) so that a person can
+    hand provenance to a reviewer who uses a different tool.
+
+45. **Customer binding when a credential spans customers.** The client binds by the manual's `customer.key`, often a
+    project id, because tools rarely expose a customer on work items. Recommendation: keep; require the person to
+    confirm the binding when the credential is added, and have the client warn when a new work item's key is not
+    bound to any customer (instead of silently dropping it), so the person can bind or ignore it.
+
+46. **Card or manual at `/.well-known/lxcp`.** 0.2 lets the location serve either, told apart by `lxcpManual`.
+    Alternative: two paths (`/.well-known/lxcp` for the card, `/.well-known/lxcp-manual` for the manual).
+    Recommendation: one path, since one host is either native or not; a native host names its identity manual from
+    the card. Register only `/.well-known/lxcp` with IANA.
+
+47. **The "works with LXCP" mark for manuals.** Recommendation: allow "works with LXCP 0.2 (manual)" for a tool
+    whose manual has a passing MR run report, and "LXCP compatible" only for native level 3, because only a native
+    server enforces the rules. Say so in the trademark policy (question 32).
+
+48. **Who runs the live test for a manual.** A live run (MR tests) needs an account on the tool, which the spec
+    project may not have. Recommendation: the publisher runs it and publishes the report; a registry shows "docs
+    only" until a report exists; a vendor's own report counts the same as anyone's.
+
+49. **Manual version against tool version.** Tools change their APIs. Recommendation: `manualVersion` follows
+    semantic versioning; `tool.apiVersion` names the native API version; a manual with a run report older than
+    twelve months is shown as "tested, stale" by registries.
+
+50. **Should the native binding stay in core at all?** With manuals, a tool vendor could simply publish a manual for
+    a cleaner native API of its own. Recommendation: keep LXCP native, because it is the only way to get the rules
+    enforced (self review, stale writes, customer isolation) and the conformance suite already targets it; but
+    treat it as an upgrade path in all messaging, not the entry point.
+
+51. **The UTCP profile.** An LXCP manual uses UTCP call templates verbatim (`bindings/utcp.md`). Open: whether to
+    also ship a generated `tools[]` list inside each LXCP manual so that a UTCP client needs no converter.
+    Recommendation: no for 0.2 (it doubles the document and can drift); publish a small converter script with the
+    reference client and revisit if UTCP clients adopt the profile.
 
 ## Governance
 

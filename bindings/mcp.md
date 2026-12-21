@@ -1,11 +1,15 @@
-# MCP binding (Localization Exchange and Context Protocol 0.1, draft)
+# MCP binding (Localization Exchange and Context Protocol 0.2, draft)
 
 > **NAME note.** "Localization Exchange and Context Protocol" and `lxcp` are placeholders. Tool names below use the `lxcp_` prefix
 > so a rename is one find-and-replace (see README.md).
 
-Status: informative draft. The HTTP binding (spec section 1) is the reference; this binding exposes the same
+Status: informative draft. The native HTTP binding (spec section 16) is the reference; this binding exposes the same
 operations as MCP tools so that MCP clients (chat apps, coding agents, desktop harnesses) can do the work with
 no extra code.
+
+This binding is for native servers. A tool reached through an LXCP manual (spec section 14) has no LXCP MCP
+server of its own; a client that runs manuals MAY expose the same tool table to its own model locally, filling each
+tool by running the manual's operation, and keeps the client-side rules of spec section 15 while doing so.
 
 ## 1. Who runs what
 
@@ -47,7 +51,7 @@ Tool outputs are the HTTP answer bodies as `structuredContent`, with `outputSche
 | Receipt | `lxcp_get_receipt` | `GET /receipts/{id}` | read | readOnlyHint |
 | Receipts of a work item | `lxcp_list_receipts` | `GET /receipts` | read | readOnlyHint |
 
-Not exposed as tools in 0.1: the card (a client reads it over HTTP), sign-in endpoints, webhook subscriptions, and
+Not exposed as tools in 0.2: the card (a client reads it over HTTP), sign-in endpoints, webhook subscriptions, and
 file download and delivery (bilingual files go over HTTP or the package folder; a server MAY add
 `lxcp_get_file` returning a resource link and `lxcp_deliver_file` taking base64 content up to a size it states).
 
@@ -113,4 +117,4 @@ A `lxcp_deliver` call and its result, equivalent to `examples/exchange/10-delive
 
 MCP revision 2026-07-28 is stateless; many hosts still speak 2025-11-25. This binding uses only tools,
 `structuredContent`, `outputSchema`, annotations and `_meta`, which both revisions have. A server states what it
-serves in the card. Which revisions to require for level 3 is an open question.
+serves in the card. Which revisions to require for native level 3 is an open question.

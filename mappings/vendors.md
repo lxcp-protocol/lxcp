@@ -1,4 +1,4 @@
-# Vendor mappings (Localization Exchange and Context Protocol 0.1, draft)
+# Vendor mappings (Localization Exchange and Context Protocol 0.2, draft)
 
 > **NAME note.** "Localization Exchange and Context Protocol" and `lxcp` are placeholders (see README.md).
 
@@ -7,6 +7,13 @@ live install. Product names are trademarks of their owners and are used only to 
 interfaces map onto this protocol. "none" means the product has no such thing; "not documented" means the public
 docs say nothing; **UNCONFIRMED** marks a fact the research could not confirm. Use these tables as an adapter
 author's starting point, not as a promise about any product. Corrections from vendors are welcome.
+
+Since 0.2 these tables are mainly input for LXCP manuals (spec section 14): the work item and segment status tables
+become a manual's `statusTables`, the object table says what a manual's `listWork` maps, and the sign-in table says
+what goes in a manual's `signIn`. Where a column below says "adapter", read "the manual and the client that runs
+it" (or, for a tool that wants enforced rules, a native adapter server). "Adapter narrows" becomes the client's
+customer binding (spec section 15.3), and "bridge" means only a native server can offer the narrow credential.
+Worked manuals built from these tables are in `examples/manuals/`.
 
 Provisional prefixes (for `subState`, `outcome`, `ext`): `phrase`, `phrasestrings`, `trados`, `memoq`, `wordbee`,
 `xtm`, `smartcat`, `smartling`, `crowdin`, `lokalise`, `transifex`, `weblate`, `lilt`, `matecat`, `omegat`,
@@ -231,7 +238,7 @@ No vendor records the AI model on a segment, except Crowdin's `ai` provider with
 
 No two vendors share a single event name. Vendor signing ranges from none (Crowdin webhooks, memoQ, Smartcat,
 Wordbee) to shared secrets (Lokalise `X-Secret`, Phrase TMS token header), HMAC (Smartling, Phrase Strings,
-Transifex) and RSA (Trados). An adapter re-signs every event with the scheme of spec 11.5.
+Transifex) and RSA (Trados). A native adapter re-signs every event with the scheme of spec 11.5; a manual client polls instead (spec 15.6).
 
 ## 6. Sign-in: how each vendor reaches the scope shape
 
@@ -255,4 +262,4 @@ Transifex) and RSA (Trados). An adapter re-signs every event with the scheme of 
 
 No vendor documents device code sign-in (RFC 8628) or a credential limited to one assignment; both exist only where
 the protocol server (an implementation or a bridge) provides them. A bridge that holds an admin credential and
-mints narrow ones sits in the trust path and must meet spec section 19.
+mints narrow ones sits in the trust path and must meet spec section 20.

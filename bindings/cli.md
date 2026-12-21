@@ -1,4 +1,4 @@
-# Command-line binding (Localization Exchange and Context Protocol 0.1, draft)
+# Command-line binding (Localization Exchange and Context Protocol 0.2, draft)
 
 > **NAME note.** "Localization Exchange and Context Protocol" and `lxcp` are placeholders. The command is `lxcp`; environment
 > variables start with `LXCP_` (see README.md).
@@ -6,6 +6,11 @@
 Status: informative. This is the RECOMMENDED shape for a command-line client, so that scripts, shell-capable
 agents and documentation can assume the same verbs whichever implementation is installed. It wraps the HTTP
 binding and writes the level 0 package folder, so a CLI user and a folder-only tool share one format.
+
+A CLI is also a natural manual client: `lxcp login --manual URL|FILE` reads an LXCP manual (spec section 14),
+shows the publisher and hosts, stores the tool's credential with its customer binding, and every command below then
+runs the manual's operation instead of the HTTP route. The command set does not change; `lxcp receipts` then reads
+the client's own receipt log (spec section 15.5).
 
 ## 1. Commands
 

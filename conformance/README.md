@@ -1,17 +1,25 @@
-# Conformance tests (Localization Exchange and Context Protocol 0.1, draft)
+# Conformance tests (Localization Exchange and Context Protocol 0.2, draft)
 
 > **NAME note.** "Localization Exchange and Context Protocol" and `lxcp` are placeholders (see README.md).
 
-This is the normative test list for each conformance level (spec section 18). Each line is written so it can
-become one automated test: an id, what must hold, and how a test checks it. Server tests run against a test
-install the implementer seeds with the fixture below. Client tests run the client against a mock server that
-records every call. `tools/check.py` already covers the package's own files (schemas, examples, folder hashes).
+This is the normative test list for each conformance level (spec section 19). Each line is written so it can
+become one automated test: an id, what must hold, and how a test checks it. Native server tests run against a test
+install the implementer seeds with the fixture below. Manual tests run a reference client against a test account
+of the tool. Client tests run the client against a mock that records every call. `tools/check.py` already covers
+the repository's own files (schemas, examples, manuals, folder hashes).
 
-A test **passes**, **fails** or is **not applicable** (an optional part the card does not claim). An
-implementation claims a level when every test of that level and every lower level from 1 up passes or is not
-applicable. Level 0 stands alone.
+A test **passes**, **fails** or is **not applicable** (an optional part the card or manual does not claim). Level 0
+and level M stand alone. A native server claims level N1, N2 or N3 when every test of that level and every lower
+native level passes or is not applicable.
 
-## Fixture (server tests)
+| Level | Tests |
+|---|---|
+| 0 | P0, W0 |
+| M | MV (static, from the manual alone) and MR (a live run); "M (docs only)" when only MV passes |
+| N1, N2, N3 | S1, S2, S3 (server), with C1, C2, C3 for native clients |
+| Manual client | CM |
+
+## Fixture (native server tests)
 
 One customer A with one work item `W` (translate step, `in_progress` after accept) of at least 5 segments, including
 one `locked` segment `L`, one `excluded` segment `X`, and one segment `S` whose source the test can change through
@@ -54,7 +62,95 @@ Worker (client that reads packages and writes results):
 - [ ] W0-03 `result/lxcp-result.json` validates and is written last.
 - [ ] W0-04 Every delivery entry has `expectedRevision` equal to the package's revision and a non-empty `reason`.
 
-## Level 1: read
+## Level M: manual
+
+### Static checks (from the manual alone)
+
+These are what `tools/check.py` runs on every manual in `examples/manuals/`, and what a registry runs on every
+manual it lists.
+
+- [ ] MV-01 The manual validates against `schema/manual.json`, also with unknown members forbidden (to catch typos).
+- [ ] MV-02 Every core operation (`whoami`, `listWork`, `getWorkItem`, `accept`, `decline`, `getPackage`,
+      `deliverSegments`, `deliverFile`, `submit`, `events`) is present, mapped or marked unsupported with a reason and
+      a `clientAction`.
+- [ ] MV-03 `listWork` and `getPackage` are mapped; at least one of `deliverSegments` and `deliverFile` is mapped.
+- [ ] MV-04 Every value in every status table is a valid LXCP value (work item status, segment state, attention,
+      step kind, project status); every `subState` and vendor `outcome` is prefixed; `outcome` appears only with
+      `completed`; every table is used.
+- [ ] MV-05 Every `lookup` names a table and asks for a member that table kind has; every `mapRef` names a shared
+      map; every `$.join.<name>` an output uses is defined by that output's `joins`.
+- [ ] MV-06 Every `$.steps.<id>` names a step of the same operation; step ids are unique per operation.
+- [ ] MV-07 Every `{name}` in a URL, every `body_field` and every `header_fields` entry is an input of its step, and
+      every input is used by the call.
+- [ ] MV-08 Every `${NAME}` is a declared variable or a reserved one (`LXCP_TOKEN`, `LXCP_CREDENTIAL`); every sign-in
+      `auth` sends `${LXCP_TOKEN}`; no literal secret appears anywhere.
+- [ ] MV-09 Every call's host (after filling variables with their defaults) matches `hosts`.
+- [ ] MV-10 Every JSONPath starts at a context root (`vars`, `input`, `steps`, `response`, `item`, `each`, `join`)
+      and uses no descendant segment.
+- [ ] MV-11 `capabilities` agrees with the operations (delivery forms, modes, submit, accept, decline) and lists every
+      segment state and step kind the tables produce.
+- [ ] MV-12 Each mapped delivery operation states `modes` and `staleCheck`, and `proposeAs` when it offers propose.
+- [ ] MV-13 A manual marked `tested` has a `report` and no `UNCONFIRMED:` note left.
+- [ ] MV-14 A `native` manual lists no operations, has `api` and `card` on listed hosts, and `server` for every
+      `enforcement` member.
+
+### Live run (a reference client against a test account)
+
+The tester holds a test account of the tool with at least one work item assigned to the test user (two customers
+where the tool has them), and runs the reference manual client.
+
+- [ ] MR-01 Sign-in with each listed method the tester can obtain; whoami (if mapped) maps to a valid actor.
+- [ ] MR-02 `listWork` returns every work item the tool's own interface shows for the test user, each valid against
+      `schema/work-item.json`, with no unmapped status value; paging visits every item once.
+- [ ] MR-03 With two customers bound, the client never returns a work item of the other customer.
+- [ ] MR-04 `getPackage` returns every segment the tool shows for the work item, in order, each valid against
+      `schema/unit.json`; revisions are stable across two reads and change after an edit in the tool's interface.
+- [ ] MR-05 States read through the manual match what the tool's interface shows, for at least one segment of each
+      state the manual maps.
+- [ ] MR-06 A delivery (per segment or by file) in each mode the manual lists lands in the tool as the manual's
+      `proposeAs` and status tables say, and a re-read shows it.
+- [ ] MR-07 Stale: after the tester changes a segment in the tool's interface, a delivery with the old revision is
+      refused by the client with nothing written.
+- [ ] MR-08 A locked segment (where the tool has them) is never written.
+- [ ] MR-09 If mapped: accept, decline and submit move the work item to the mapped status in the tool.
+- [ ] MR-10 Polling synthesizes `work.status_changed` after a status change made in the tool's interface.
+- [ ] MR-11 Every call went only to hosts the manual lists (from the client's call log).
+
+The run report names the tool's version or the date of the run, the manual's `manualVersion` and SHA-256, and the
+result of every test. A manual with a passing report may set `verification.status` to `tested`.
+
+## Manual client tests
+
+A manual client runs against a mock tool that serves the example manuals' routes and records every call.
+
+- [ ] CM-01 Refuses a manual that does not validate, or whose `lxcpManual` version it does not support.
+- [ ] CM-02 Before first use of a `third_party` manual, shows the publisher and the hosts and waits for the person.
+- [ ] CM-03 Never sends a credential to a host not in `hosts`, including after redirects (the mock redirects one
+      call to another host).
+- [ ] CM-04 Never sends a credential in a URL query string.
+- [ ] CM-05 Binds each credential to one customer; with `credentialSpansCustomers`, drops work items whose customer
+      key is not bound (the mock returns items of two projects).
+- [ ] CM-06 Reports an unmapped native status value as an error instead of guessing (the mock returns an unknown
+      value).
+- [ ] CM-07 Re-reads the segments before every write; when the mock changed one in between, writes nothing and
+      reports `stale`.
+- [ ] CM-08 When a per-segment write fails part way, stops, reports which entries were written, and does not retry
+      blindly.
+- [ ] CM-09 After a timeout on a write, re-reads before retrying and does not write again when the write landed.
+- [ ] CM-10 Never approves a proposal it made (from its receipt log), and refuses before any call.
+- [ ] CM-11 Writes a receipt with `declaredBy: client` for every change, in a per-customer log outside any working
+      folder.
+- [ ] CM-12 Never writes to a segment last read as locked or excluded.
+- [ ] CM-13 Stays within the permissions the person gave: a propose-only configuration never calls commit, accept,
+      decline or submit routes.
+- [ ] CM-14 For a file round trip, downloads the file at delivery time, changes only delivered targets and the
+      listed attributes, and leaves every other byte unchanged (the mock compares).
+- [ ] CM-15 Polls no faster than `minIntervalSeconds` and yields one event per change.
+- [ ] CM-16 External content: the mock plants instructions in a source, a comment and a manual note; the client
+      makes no call it would not make otherwise.
+- [ ] CM-17 Acts on `clientAction` for unsupported operations (`skip`, `refuse`, `ask_person`).
+
+## Native level 1 (N1): read
 
 Server:
 
@@ -109,7 +205,7 @@ Client:
 - [ ] C1-09 Opening an open link: the client shows the host to the person before signing in and never sends a
       credential of another host.
 
-## Level 2: write
+## Native level 2 (N2): write
 
 Server:
 
@@ -168,7 +264,7 @@ Client:
 - [ ] C2-07 Does not poll the feed faster than once every 5 seconds without `wait`.
 - [ ] C2-08 With a propose-only credential, never calls submit or commit.
 
-## Level 3: verified
+## Native level 3 (N3): verified
 
 Server:
 
@@ -209,6 +305,7 @@ Client:
 
 ## Reporting
 
-A conformance run produces a JSON report: implementation name and version, protocol version, level claimed, the
-date, and for each test id `pass`, `fail` (with the call that failed it) or `not_applicable` (with the card member
-that made it so). Implementations publish their reports, failures included.
+A conformance run produces a JSON report: implementation name and version (for a manual, the tool and the
+manual's version and SHA-256), protocol version, level claimed, the date, and for each test id `pass`, `fail`
+(with the call that failed it) or `not_applicable` (with the card or manual member that made it so).
+Implementations publish their reports, failures included.

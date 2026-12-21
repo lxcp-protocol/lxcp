@@ -1,4 +1,4 @@
-# Mapping to XLIFF 2.2 (Localization Exchange and Context Protocol 0.1, draft)
+# Mapping to XLIFF 2.2 (Localization Exchange and Context Protocol 0.2, draft)
 
 > **NAME note.** "Localization Exchange and Context Protocol" and `lxcp` are placeholders. The `lxcp:` categories and `lxcp-` ids
 > below change with a rename (see README.md).

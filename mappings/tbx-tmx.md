@@ -1,4 +1,4 @@
-# Mapping to TBX and TMX (Localization Exchange and Context Protocol 0.1, draft)
+# Mapping to TBX and TMX (Localization Exchange and Context Protocol 0.2, draft)
 
 > **NAME note.** "Localization Exchange and Context Protocol" and `lxcp` are placeholders (see README.md).
 
