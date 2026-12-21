@@ -9,7 +9,7 @@ Questions 36 onward are new in 0.2.
 
 ## Name and identity
 
-1. **The name.** DECIDED 2026-12-20: LXCP (Localization Exchange and Context Protocol), home lxcp.org. US, EU and UK knockout searches clean for software (classes 9 and 42); LXCP was dropped because it is an ETF ticker. Lawyer clearance and the trademark filing are still open.
+1. **The name.** DECIDED 2026-12-20: LXCP (Localization Exchange and Context Protocol), home lxcp.org. US, EU and UK knockout searches clean for software (classes 9 and 42); XLP was dropped because it is an ETF ticker. Lawyer clearance and the trademark filing are still open.
    Recommendation: choose a short, pronounceable name unlike any product or company name, check trademark and domain
    availability, then do the rename in one commit (the NAME notes list every place).
 
