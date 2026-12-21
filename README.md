@@ -2,12 +2,13 @@
 
 > **NAME note.** Name chosen 2026-12-20: LXCP, Localization Exchange and Context Protocol. Home: lxcp.org.
 > Every occurrence is driven from four places: the NAME note at the top of each file, the JSON Schema `$id` base
-> `https://lxcp.org/schema/0.3/`, the media type `application/lxcp+json`, and the well-known path
+> `https://lxcp.org/schema/0.4/`, the media type `application/lxcp+json`, and the well-known path
 > `/.well-known/lxcp`. To rename, find and replace the full name and `lxcp` in any letter case (`lxcp`, `LXCP`,
-> including file names such as `lxcp-0.3.md`, `lxcp-manifest.json`, `lxcp-result.json`), and the domain `lxcp.org`.
+> including file names such as `lxcp-0.4.md`, `lxcp-manifest.json`, `lxcp-result.json`), and the domain `lxcp.org`.
 
-**Status: 0.3 draft (2026-12-20), "manual tested".** Not stable. Anything may change before 1.0. 0.3 folds in
-what the first live run of a manual client against a real tool showed (spec section 23).
+**Status: 0.4 draft (2026-12-20), "manual tested".** Not stable. Anything may change before 1.0. 0.3 folded in
+what the first live runs of a manual client against real tools showed; 0.4 adds a compact manual form that makes
+manuals 30 to 47 percent shorter with no change in what a client does (spec sections 14.17 and 23).
 
 ## What it is
 
@@ -81,11 +82,11 @@ folder of files, no network.
 
 | Path | Contents |
 |---|---|
-| `spec/lxcp-0.3.md` | The normative specification. |
+| `spec/lxcp-0.4.md` | The normative specification. |
 | `schema/` | JSON Schema 2020-12 for every object: the source of truth for shapes. `schema/manual.json` defines the manual. |
-| `examples/manuals/` | Example manuals: a string-based tool, a file-based CAT server, a self-hosted review tool showing the 0.3 constructs, and a native server's identity manual. |
-| `openapi/lxcp-0.3.openapi.yaml` | The native HTTP binding (OpenAPI 3.1). |
-| `openapi/lxcp-0.3.arazzo.yaml` | The native core workflow: discover, sign in, list work, accept, pull, deliver, submit, poll events (Arazzo 1.0.1). |
+| `examples/manuals/` | Example manuals: a string-based tool, a file-based CAT server, a self-hosted review tool showing the 0.3 constructs, and a native server's identity manual, all in the compact form. |
+| `openapi/lxcp-0.4.openapi.yaml` | The native HTTP binding (OpenAPI 3.1). |
+| `openapi/lxcp-0.4.arazzo.yaml` | The native core workflow: discover, sign in, list work, accept, pull, deliver, submit, poll events (Arazzo 1.0.1). |
 | `bindings/` | UTCP (an LXCP manual as a UTCP manual profile), MCP, command line, and the level 0 package folder. |
 | `mappings/` | XLIFF 2.2, TBX and TMX, and vendor status and object mappings from public documentation. |
 | `examples/exchange/` | A full worked native exchange as request and response pairs, from the card to the receipt. |
@@ -93,7 +94,8 @@ folder of files, no network.
 | `conformance/README.md` | The test list per level, for manuals, servers and clients. |
 | `extensions/REGISTRY.md` | Reserved and assigned extension prefixes. |
 | `OPEN-QUESTIONS.md` | Everything undecided, with recommended answers. |
-| `tools/check.py` | Validates the schemas, every example and manual (with consistency checks), the folder hashes, the OpenAPI and Arazzo files. |
+| `tools/check.py` | Validates the schemas, every example and manual (expanded from the compact form, with consistency checks), the folder hashes, the OpenAPI and Arazzo files. |
+| `tools/expand.py` | Reference expander: compact manual to long form (spec 14.17). `tools/compact.py` goes the other way and refuses output that does not expand back. |
 
 Run the checks with Python 3.11 or newer and `pip install pyyaml jsonschema`:
 

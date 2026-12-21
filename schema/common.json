@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.3/common.json",
-  "title": "Localization Exchange and Context Protocol 0.3: shared definitions",
+  "$id": "https://lxcp.org/schema/0.4/common.json",
+  "title": "Localization Exchange and Context Protocol 0.4: shared definitions",
   "$comment": "NAME: 'Localization Exchange and Context Protocol' and 'lxcp' are placeholders. Rename by find-and-replace of the full name and of 'lxcp' (any case), plus the $id base https://lxcp.org/.",
   "$defs": {
     "id": {

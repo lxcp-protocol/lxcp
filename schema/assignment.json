@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.3/assignment.json",
+  "$id": "https://lxcp.org/schema/0.4/assignment.json",
   "title": "Assignment",
   "description": "Who holds a work item, how it was given, and until when.",
   "$comment": "NAME: placeholder name 'lxcp', see common.json.",

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.3/package-manifest.json",
+  "$id": "https://lxcp.org/schema/0.4/package-manifest.json",
   "title": "Package folder manifest (level 0)",
   "description": "The file lxcp-manifest.json at the root of a package folder. Written last by the producer, so its presence means the folder is complete.",
   "$comment": "NAME: placeholder name 'lxcp', see common.json.",

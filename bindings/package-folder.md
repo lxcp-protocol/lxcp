@@ -1,4 +1,4 @@
-# Package folder binding: level 0 (Localization Exchange and Context Protocol 0.3, draft)
+# Package folder binding: level 0 (Localization Exchange and Context Protocol 0.4, draft)
 
 > **NAME note.** "Localization Exchange and Context Protocol" and `lxcp` are placeholders. The manifest file names
 > `lxcp-manifest.json` and `lxcp-result.json` change with a rename (see README.md).

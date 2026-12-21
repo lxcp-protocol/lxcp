@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.3/segment.json",
+  "$id": "https://lxcp.org/schema/0.4/segment.json",
   "title": "Segment",
   "description": "One segment, aligned with an XLIFF 2.2 segment. Status is XLIFF 2.2 state plus flags. Origin is never a status; it lives in provenance.",
   "$comment": "NAME: placeholder name 'lxcp', see common.json.",

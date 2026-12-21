@@ -35,7 +35,7 @@
   },
   "response": {
     "status": 409,
-    "headers": { "Content-Type": "application/problem+json", "lxcp-version": "0.3" },
+    "headers": { "Content-Type": "application/problem+json", "lxcp-version": "0.4" },
     "body": {
       "type": "https://lxcp.org/errors/stale",
       "title": "Some segments changed since you read them",

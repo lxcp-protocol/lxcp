@@ -1,4 +1,4 @@
-# UTCP and the LXCP manual (Localization Exchange and Context Protocol 0.3, draft)
+# UTCP and the LXCP manual (Localization Exchange and Context Protocol 0.4, draft)
 
 > **NAME note.** "Localization Exchange and Context Protocol" and `lxcp` are placeholders (see README.md).
 
@@ -83,7 +83,7 @@ Example (two tools):
           "limit": { "type": "integer" }
         }
       },
-      "outputs": { "$ref": "https://lxcp.org/schema/0.3/work-list.json" },
+      "outputs": { "$ref": "https://lxcp.org/schema/0.4/work-list.json" },
       "tool_call_template": {
         "call_template_type": "http",
         "http_method": "GET",
@@ -101,10 +101,10 @@ Example (two tools):
         "properties": {
           "workItemId": { "type": "string" },
           "Idempotency-Key": { "type": "string" },
-          "body": { "$ref": "https://lxcp.org/schema/0.3/delivery-request.json" }
+          "body": { "$ref": "https://lxcp.org/schema/0.4/delivery-request.json" }
         }
       },
-      "outputs": { "$ref": "https://lxcp.org/schema/0.3/delivery-response.json" },
+      "outputs": { "$ref": "https://lxcp.org/schema/0.4/delivery-response.json" },
       "tool_call_template": {
         "call_template_type": "http",
         "http_method": "POST",

@@ -1,13 +1,12 @@
-# Localization Exchange and Context Protocol 0.3 (draft)
+# Localization Exchange and Context Protocol 0.4 (draft)
 
 > **NAME note.** Name chosen 2026-12-20: LXCP, Localization Exchange and Context Protocol. Home: lxcp.org.
 > Every occurrence is driven from four places: this note, the JSON Schema `$id` base
-> `https://lxcp.org/schema/0.3/`, the media type `application/lxcp+json`, and the well-known path
+> `https://lxcp.org/schema/0.4/`, the media type `application/lxcp+json`, and the well-known path
 > `/.well-known/lxcp`. A rename is a find-and-replace of the full name and of `lxcp` in any letter case
 > (`lxcp`, `LXCP`), plus the `lxcp.org` domain.
 
-Status: 0.3 draft, 2026-12-20, with the 0.3 revision of the same day. Not stable. Anything may change before 1.0.
-What changed since 0.2, and in the revision, is in section 23.
+Status: 0.4 draft, 2026-12-20. Not stable. Anything may change before 1.0. What changed since 0.2 is in section 23.
 
 Licence intent: specification text under CC BY 4.0; schemas, OpenAPI, Arazzo and code under Apache 2.0.
 
@@ -275,7 +274,7 @@ The `whoami` operation returns the scope of the calling credential (schema `sche
   "actor": { "kind": "agent", "id": "agent_1", "onBehalfOf": { "kind": "person", "id": "u_789" } },
   "credential": { "id": "cred_abc", "method": "device_code" },
   "expires": "2027-01-15T17:00:00Z",
-  "version": "0.3",
+  "version": "0.4",
   "serverTime": "2026-12-20T15:00:00Z"
 }
 ```
@@ -818,8 +817,8 @@ same calls with little extra work; the LXCP parts of a manual (inputs, outputs, 
 goes into and comes out of those calls.
 
 Worked examples are in `examples/manuals/`: a string-based tool, a file-based CAT server, a self-hosted review
-tool that shows every construct new in 0.3, and the identity manual of a native server. `tools/check.py` validates
-them.
+tool that shows the 0.3 constructs, and the identity manual of a native server. All four are written in the compact
+form (section 14.17). `tools/check.py` expands and validates them.
 
 ### 14.2 Where manuals live
 
@@ -836,7 +835,7 @@ them.
 
 | Member | Rule |
 |---|---|
-| `lxcpManual` | REQUIRED. The LXCP version, for example `"0.3"`. Marks the document as a manual. |
+| `lxcpManual` | REQUIRED. The LXCP version, for example `"0.4"`. Marks the document as a manual. |
 | `manualVersion` | REQUIRED. Semantic version of this document. |
 | `binding` | REQUIRED. `mapped` (operations mapped onto a native API) or `native` (the identity manual, section 14.14). |
 | `tool` | REQUIRED. `name`, optional `edition`, `apiVersion`, `docs`. |
@@ -853,6 +852,8 @@ them.
 | `enforcement` | REQUIRED for `mapped`. For each duty (`staleWrites`, `allOrNothing`, `idempotency`, `selfReview`, `customerIsolation`, `lockedSegments`, `receipts`), who keeps it: `server` (a native server), `tool` (the native API does it on its own), `client`, or `none` (nobody can). |
 | `statusTables` | Named status tables (section 14.8). |
 | `maps` | Named field maps shared by several outputs (section 14.7). |
+| `let` | OPTIONAL. Named values reused anywhere in the manual (compact form, section 14.17). |
+| `defaults` | OPTIONAL. `base`, `status` and `inputs` that every step inherits (compact form, section 14.17). |
 | `operations` | REQUIRED for `mapped`, absent for `native`. Section 14.4. |
 | `notes` | Plain sentences. A fact the publisher could not confirm starts with `UNCONFIRMED:` (section 14.12). |
 | `ext` | Extensions (section 17). |
@@ -1253,6 +1254,48 @@ landed), re-reads the listed units (or, without `stale`, every delivered unit), 
 with the current revisions it computed, as a native server would (section 10.1 rule 5). A manual MUST NOT leave the
 meaning of a status to its notes: a client does not read notes.
 
+### 14.17 Compact form
+
+A manual repeats itself: the same base URL in every call, the same expression in every step, a `const` or
+`object` wrapper around every literal. The compact form removes that repetition. It is a writing convenience only:
+a client **expands** a compact manual into the long form described in sections 14.3 to 14.16 before it validates
+or runs it, and the expansion is deterministic, so two clients always run the same calls. A long-form manual is
+also a valid compact manual and expands to itself. `tools/expand.py` is the reference expander; after expansion a
+manual validates against `schema/manual.json` and every call is a UTCP HTTP call template.
+
+Expansion applies these rules, in this order:
+
+1. **`let`.** A top-level object of named values (names match `^[A-Za-z_][A-Za-z0-9_]*$`). Anywhere in the manual
+   except inside `const` and `notes`, a string that is exactly `$name` is replaced by the value (a list value
+   referenced as a list element is spliced into the list); `$name` followed by `.` or `[` inside a string or a
+   member name is replaced by the value's text (the value MUST then be a string). A `let` value may use other
+   names; a cycle or an unknown name is an error. `$` followed by `.` stays a query, so `let` names never clash
+   with `$.item` or `$.input`. `let` is removed after expansion.
+2. **`defaults`.** `base`: a call URL that starts with `/` gets this prefix. `status`: a step with no
+   `expect.status` gets it. `inputs`: for each `{name}` placeholder in a call URL that the step does not define as
+   an input, the input of that name is taken from here. `defaults` is removed after expansion.
+3. **Call strings.** A step's `call` may be the string `"METHOD url"`, for example `"GET /projects/{projectId}"`,
+   and a call object may leave out `call_template_type` (always `http`).
+4. **`body`.** A step member `body` holds the request body expression: it becomes the input `body`, with
+   `body_field: "body"` and `content_type: "application/json"` unless the call says otherwise.
+5. **Expect shorthands.** `expect.status` may be a single status; an `expect.errors` row may be the string
+   `"NNN code"`, for example `"423 invalid"`.
+6. **Expression shorthands**, wherever an expression is expected (inputs, maps, output maps, `next`, `context`,
+   join keys, stale listings, `customer.key`, token exchange results, file round trip writes): a string that starts
+   with `$` is a query; a string that contains `{$` or `${` is a `template`; any other string, number, boolean,
+   null or list is a `const`; an object without an operator member is an `object` whose members are expressions;
+   a `lookup` without `from` reads `$.item`, and without `field` reads the member of the same name (in a field map,
+   the last dotted part of the path).
+7. **Status tables.** A table may name the query its rows test in `on`; a row whose `when` is then a plain value
+   or matcher (not an object of queries) becomes `{ on: when }`.
+8. **Unsupported operations.** An operation may be the string `"skip: reason"`, `"refuse: reason"` or
+   `"ask_person: reason"`.
+
+Defaults that a client would apply anyway (section 14.13) need no `expect.errors` row: a row that only repeats the
+default mapping for one status, with no `when`, `stale` or `retryable`, has the same meaning as no row. Prose
+members (`notes`, `summary`, `description`, `howToObtain`) do not change what a client does; a compact manual
+keeps only the ones a person needs, and every `UNCONFIRMED:` fact.
+
 ## 15. Client-side rules: trusted, not enforced
 
 ### 15.1 Principle
@@ -1418,7 +1461,7 @@ the "LXCP compatible" mark is reserved for native level 3 (section 19).
 A tool MAY implement the LXCP HTTP binding itself to get server-enforced rules (section 13), the event feed and
 webhooks, receipts it records, open links, and the "LXCP compatible" level. It is the 0.1 binding, with the
 data model additions of 0.2 and 0.3 (section 23). The
-OpenAPI description is `openapi/lxcp-0.3.openapi.yaml` and the core workflow is `openapi/lxcp-0.3.arazzo.yaml`.
+OpenAPI description is `openapi/lxcp-0.4.openapi.yaml` and the core workflow is `openapi/lxcp-0.4.arazzo.yaml`.
 
 ### 16.1 Discovery card
 
@@ -1554,14 +1597,14 @@ patterns. It is not defined yet and MUST NOT be used until it is.
 - The protocol version is `major.minor`. 0.x versions may change anything between minors. From 1.0, minor
   versions only add optional members, optional operations, new error codes and new event types; anything else
   is a new major version.
-- A client MAY send `lxcp-version: 0.3` on any request to a native server. A server MUST answer in that version or
+- A client MAY send `lxcp-version: 0.4` on any request to a native server. A server MUST answer in that version or
   with `400 unsupported_version`. Without the header the server answers in the newest version it lists. Every
   answer carries `lxcp-version`.
 - A native server that drops a version SHOULD keep serving it for at least six months after adding its successor,
   and SHOULD send a `Deprecation` header (RFC 9745) on answers in a deprecated version.
 - A manual names the LXCP version it is written for in `lxcpManual`, and its own version in `manualVersion`. A
   client that does not support the manual's LXCP version MUST NOT use it.
-- The version is also in the schema `$id` (`/schema/0.3/`).
+- The version is also in the schema `$id` (`/schema/0.4/`).
 
 ## 19. Conformance levels
 
@@ -1664,6 +1707,20 @@ Informative: UTCP (Universal Tool Calling Protocol) 1.0; OpenAPI 3.1; Arazzo 1.0
 Standard Webhooks; ITS 2.0; IETF draft "The Idempotency-Key HTTP Header Field".
 
 ## 23. Changelog
+
+0.4 (2026-12-20): the compact manual form, to make manuals shorter. Nothing a client does changes.
+
+- Manual: the compact form (section 14.17): `let` for named values, `defaults` for the base URL, the success
+  status and shared URL inputs, call strings such as `"GET /me"`, a `body` member, single statuses and `"NNN code"`
+  error rows, expression shorthands (plain strings, templates and objects without `const`, `template` and `object`
+  wrappers), `on` for status tables, and `"skip: reason"` style unsupported operations. A client expands a compact
+  manual to the long form before validating and running it; a long-form manual expands to itself. The four example
+  manuals are rewritten in the compact form and are 31 to 47 percent smaller; the two testbed manuals of the live
+  runs are about 43 percent smaller and pass the same runs.
+- `tools/expand.py` (reference expander) and `tools/compact.py` (long to compact, refuses output that does not
+  expand back to the same manual). `tools/check.py` expands every manual first, checks that the expansion is a
+  fixed point, and validates the expansion.
+- File names: `spec/lxcp-0.4.md`, `openapi/lxcp-0.4.*`, schema `$id` base `/schema/0.4/`.
 
 0.3 revision (2026-12-20), still 0.3 draft: fixes from the second live run (the same harness against a second tool,
 and the port of the first tool's manual to 0.3).

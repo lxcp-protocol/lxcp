@@ -26,7 +26,8 @@ What it checks:
      verification.proven. Since the 0.3 revision also: header inputs (hyphenated input names are listed in
      header_fields and never used in the URL or as the body), header names that repeat or clash with headers,
      the credential's header or reserved headers, and proposalStatus and actorKind tables (an actorKind default
-     is agent).
+     is agent). Since 0.4: every manual is first expanded from the compact form (spec 14.17, tools/expand.py);
+     the expansion must be a fixed point of the expander, and the checks above run on the expansion.
 """
 from __future__ import annotations
 
@@ -44,9 +45,12 @@ from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from expand import CompactError, expand  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_DIR = ROOT / "schema"
-BASE = "https://lxcp.org/schema/0.3/"
+BASE = "https://lxcp.org/schema/0.4/"
 FAILS: list[str] = []
 
 
@@ -210,7 +214,7 @@ def resolve_pointer(doc, pointer: str):
 
 
 def check_openapi() -> set[str]:
-    path = ROOT / "openapi" / "lxcp-0.3.openapi.yaml"
+    path = ROOT / "openapi" / "lxcp-0.4.openapi.yaml"
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not str(doc.get("openapi", "")).startswith("3.1"):
         fail("openapi: version is not 3.1.x")
@@ -257,7 +261,7 @@ def check_openapi() -> set[str]:
 
 
 def check_arazzo(ops: set[str]) -> None:
-    path = ROOT / "openapi" / "lxcp-0.3.arazzo.yaml"
+    path = ROOT / "openapi" / "lxcp-0.4.arazzo.yaml"
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not str(doc.get("arazzo", "")).startswith("1.0"):
         fail("arazzo: version is not 1.0.x")
@@ -813,14 +817,22 @@ def check_manuals(reg: Registry, strict: Registry) -> None:
     if not paths:
         fail("examples/manuals: no manuals found")
     for p in paths:
-        manual = json.loads(p.read_text(encoding="utf-8"))
+        raw = json.loads(p.read_text(encoding="utf-8"))
+        try:
+            manual = expand(raw)
+        except CompactError as e:
+            fail(f"examples/manuals/{p.name}: compact form does not expand: {e}")
+            continue
+        if expand(manual) != manual:
+            fail(f"examples/manuals/{p.name}: the expansion is not a fixed point of the expander")
+            continue
         before = len(FAILS)
         validate(manual, "manual.json", reg, f"examples/manuals/{p.name}")
         validate(manual, "manual.json", strict, f"examples/manuals/{p.name} (strict)")
         if len(FAILS) > before:
             continue
         check_manual(p, manual)
-        unconfirmed = sum(1 for _, s in walk_strings(manual) if "UNCONFIRMED" in s)
+        unconfirmed = sum(1 for _, s in walk_strings(raw) if "UNCONFIRMED" in s)
         if manual.get("verification", {}).get("status") == "tested" and unconfirmed:
             fail(f"examples/manuals/{p.name}: marked tested but still has {unconfirmed} UNCONFIRMED notes")
         ops = manual.get("operations") or {}
@@ -828,7 +840,9 @@ def check_manuals(reg: Registry, strict: Registry) -> None:
         if manual["binding"] == "native":
             print(f"ok   manual {p.name}: native identity manual")
         else:
-            print(f"ok   manual {p.name}: {len(mapped)} of {len(CORE_OPS)} core operations mapped, "
+            size = f"{len(json.dumps(raw, separators=(',', ':')))} chars compact, " \
+                   f"{len(json.dumps(manual, separators=(',', ':')))} expanded"
+            print(f"ok   manual {p.name}: {size}; {len(mapped)} of {len(CORE_OPS)} core operations mapped, "
                   f"{len(CORE_OPS) - len(mapped)} unsupported, {unconfirmed} UNCONFIRMED notes")
 
 

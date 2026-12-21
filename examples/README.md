@@ -1,4 +1,4 @@
-# Examples (Localization Exchange and Context Protocol 0.3, draft)
+# Examples (Localization Exchange and Context Protocol 0.4, draft)
 
 > **NAME note.** "Localization Exchange and Context Protocol" and `lxcp` are placeholders (see README.md).
 
@@ -40,8 +40,8 @@ are real and checked by `tools/check.py`.
 
 ## Manuals (`manuals/`)
 
-LXCP manuals (spec section 14, schema `schema/manual.json`). `tools/check.py` validates each one and checks it is
-consistent (every core operation mapped or unsupported, valid status values, every reference resolves, every call
+LXCP manuals (spec section 14, schema `schema/manual.json`), written in the compact form (section 14.17).
+`tools/check.py` expands each one, validates the expansion and checks it is consistent (every core operation mapped or unsupported, valid status values, every reference resolves, every call
 goes to a listed host).
 
 | File | What it shows |

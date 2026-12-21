@@ -1,8 +1,8 @@
 {
-  "version": "0.3",
+  "version": "0.4",
   "kind": "result",
   "package": "pkg_wi_456_1",
-  "packageManifestSha256": "27b6be99f8fba38f93ba6352638eb9f6e136c8175f1a29215e5b26ff24b6feee",
+  "packageManifestSha256": "146c906ac3296bf209bb481221f00d9b1b3587723d74f191f0890be4bc066901",
   "created": "2026-12-20T17:40:00Z",
   "mode": "commit",
   "submitted": true,

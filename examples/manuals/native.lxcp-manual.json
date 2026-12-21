@@ -1,16 +1,9 @@
 {
-  "lxcpManual": "0.3",
-  "manualVersion": "1.0.0",
+  "lxcpManual": "0.4",
+  "manualVersion": "1.1.0",
   "binding": "native",
-  "tool": {
-    "name": "Example TMS",
-    "apiVersion": "LXCP 0.3"
-  },
-  "publisher": {
-    "name": "Example TMS operator",
-    "kind": "tool_vendor",
-    "url": "https://tms.example.com/"
-  },
+  "tool": { "name": "Example TMS", "apiVersion": "LXCP 0.4" },
+  "publisher": { "name": "Example TMS operator", "kind": "tool_vendor", "url": "https://tms.example.com/" },
   "hosts": ["tms.example.com"],
   "verification": { "status": "tested", "date": "2026-12-20", "report": "https://tms.example.com/lxcp/conformance-report.json" },
   "api": "https://tms.example.com/lxcp",
@@ -24,8 +17,5 @@
     "customerIsolation": "server",
     "lockedSegments": "server",
     "receipts": "server"
-  },
-  "notes": [
-    "The identity manual of a server that implements the LXCP HTTP binding. Every operation is the operation of the same name in spec Appendix A, relative to api. Sign-in methods and capabilities are read from the card."
-  ]
+  }
 }

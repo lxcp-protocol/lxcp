@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.3/unit.json",
+  "$id": "https://lxcp.org/schema/0.4/unit.json",
   "title": "Unit",
   "description": "A translation unit with its segments, aligned with an XLIFF 2.2 unit.",
   "$comment": "NAME: placeholder name 'lxcp', see common.json.",

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.3/term.json",
+  "$id": "https://lxcp.org/schema/0.4/term.json",
   "title": "Term entry (TBX-shaped)",
   "description": "One concept entry with terms per language, shaped after TBX conceptEntry, langSec and termSec.",
   "$comment": "NAME: placeholder name 'lxcp', see common.json.",

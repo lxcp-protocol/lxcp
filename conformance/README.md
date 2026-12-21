@@ -1,4 +1,4 @@
-# Conformance tests (Localization Exchange and Context Protocol 0.3, draft)
+# Conformance tests (Localization Exchange and Context Protocol 0.4, draft)
 
 > **NAME note.** "Localization Exchange and Context Protocol" and `lxcp` are placeholders (see README.md).
 

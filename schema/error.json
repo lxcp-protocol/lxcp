@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.3/error.json",
+  "$id": "https://lxcp.org/schema/0.4/error.json",
   "title": "Error (RFC 9457 problem details with protocol members)",
   "description": "Every error answer. Clients branch on code, never on title or detail.",
   "$comment": "NAME: placeholder name 'lxcp', see common.json. Media type application/problem+json.",

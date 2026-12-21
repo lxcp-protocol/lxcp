@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.3/manual.json",
+  "$id": "https://lxcp.org/schema/0.4/manual.json",
   "title": "LXCP manual",
-  "description": "Directions an LXCP client follows to do translation work through a tool's existing native API. A manual is public, holds no credential, and is read by the client, which then calls the native API directly. With binding 'native' the tool implements the LXCP HTTP binding itself and the manual is an identity mapping.",
+  "description": "Directions an LXCP client follows to do translation work through a tool's existing native API. A manual is public, holds no credential, and is read by the client, which then calls the native API directly. With binding 'native' the tool implements the LXCP HTTP binding itself and the manual is an identity mapping. This schema describes the long form; a manual in the compact form (spec 14.17: let, defaults, call strings, expression shorthands) is expanded first (tools/expand.py) and the expansion is validated here.",
   "$comment": "NAME: placeholder name 'lxcp', see common.json. Each step's 'call' is a UTCP HTTP call template (bindings/utcp.md); field names there are UNCONFIRMED against a published UTCP 1.0.x schema.",
   "type": "object",
   "required": ["lxcpManual", "manualVersion", "binding", "tool", "publisher", "hosts", "verification"],

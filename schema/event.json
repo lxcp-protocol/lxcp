@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.3/event.json",
+  "$id": "https://lxcp.org/schema/0.4/event.json",
   "title": "Event (CloudEvents 1.0 structured JSON)",
   "description": "One event. Delivered at least once, possibly out of order. Receivers dedupe on id. Payloads carry ids and statuses, never content.",
   "$comment": "NAME: placeholder name 'lxcp', see common.json.",

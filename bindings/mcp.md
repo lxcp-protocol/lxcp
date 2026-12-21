@@ -1,4 +1,4 @@
-# MCP binding (Localization Exchange and Context Protocol 0.3, draft)
+# MCP binding (Localization Exchange and Context Protocol 0.4, draft)
 
 > **NAME note.** "Localization Exchange and Context Protocol" and `lxcp` are placeholders. Tool names below use the `lxcp_` prefix
 > so a rename is one find-and-replace (see README.md).
