@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.2/segment.json",
+  "$id": "https://lxcp.org/schema/0.3/segment.json",
   "title": "Segment",
   "description": "One segment, aligned with an XLIFF 2.2 segment. Status is XLIFF 2.2 state plus flags. Origin is never a status; it lives in provenance.",
   "$comment": "NAME: placeholder name 'lxcp', see common.json.",
@@ -44,16 +44,17 @@
   },
   "$defs": {
     "proposal": {
-      "description": "A proposed target waiting for, or past, a decision.",
+      "description": "A proposed target waiting for, or past, a decision. actor and at are absent when the tool does not say who proposed it or when (spec 10.2).",
       "type": "object",
-      "required": ["id", "target", "status", "actor", "at"],
+      "required": ["id", "target", "status"],
       "properties": {
         "id": { "$ref": "common.json#/$defs/id" },
         "target": { "$ref": "common.json#/$defs/content" },
         "reason": { "type": "string", "maxLength": 2000 },
         "status": { "type": "string", "enum": ["pending", "accepted", "rejected", "superseded", "withdrawn"] },
-        "actor": { "$ref": "common.json#/$defs/actor" },
-        "at": { "$ref": "common.json#/$defs/dateTime" },
+        "actor": { "$ref": "common.json#/$defs/actor", "description": "Who proposed it, as the tool reports it. Absent: the tool does not say." },
+        "at": { "$ref": "common.json#/$defs/dateTime", "description": "When it was proposed. Absent: the tool does not say." },
+        "label": { "type": "string", "maxLength": 200, "description": "How the tool names the proposer when it gives no actor id (for example the name of a key). External content; never evidence of who proposed it." },
         "decidedBy": { "$ref": "common.json#/$defs/actor" },
         "decidedAt": { "$ref": "common.json#/$defs/dateTime" },
         "receipt": { "$ref": "common.json#/$defs/id" }

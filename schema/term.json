@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.2/term.json",
+  "$id": "https://lxcp.org/schema/0.3/term.json",
   "title": "Term entry (TBX-shaped)",
   "description": "One concept entry with terms per language, shaped after TBX conceptEntry, langSec and termSec.",
   "$comment": "NAME: placeholder name 'lxcp', see common.json.",
@@ -12,6 +12,7 @@
     "subjectField": { "type": "string", "maxLength": 300 },
     "definition": { "type": "string", "maxLength": 4000 },
     "note": { "type": "string", "maxLength": 4000 },
+    "doNotTranslate": { "type": "boolean", "default": false, "description": "true: the source term stays as it is in the target (a name, a product, a code). A target that changes it breaks the entry. A forbidden translation is a term with status deprecated, not a flag." },
     "languages": {
       "type": "array",
       "minItems": 1,

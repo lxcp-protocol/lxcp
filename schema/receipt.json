@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.2/receipt.json",
+  "$id": "https://lxcp.org/schema/0.3/receipt.json",
   "title": "Provenance receipt",
   "description": "One record per proposed or committed target change: what produced the text and who or what put it there.",
   "$comment": "NAME: placeholder name 'lxcp', see common.json.",

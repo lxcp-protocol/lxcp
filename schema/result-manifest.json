@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.2/result-manifest.json",
+  "$id": "https://lxcp.org/schema/0.3/result-manifest.json",
   "title": "Result manifest (level 0)",
   "description": "The file result/lxcp-result.json, written last by the worker, so its presence means the result is complete.",
   "$comment": "NAME: placeholder name 'lxcp', see common.json.",

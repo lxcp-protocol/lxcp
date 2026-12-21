@@ -3,7 +3,7 @@
 arazzo: 1.0.1
 info:
   title: Localization Exchange and Context Protocol core workflow
-  version: "0.2"
+  version: "0.3"
   summary: The round trip a worker's client runs against any native level 2 server.
   description: |
     Two workflows. deviceSignIn reads the card and runs an RFC 8628 device sign-in; a client that already holds an
@@ -12,7 +12,7 @@ info:
     the package it pulled.
 sourceDescriptions:
   - name: lxcp
-    url: ./lxcp-0.2.openapi.yaml
+    url: ./lxcp-0.3.openapi.yaml
     type: openapi
 workflows:
   - workflowId: deviceSignIn

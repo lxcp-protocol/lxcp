@@ -1,4 +1,4 @@
-# Mapping to TBX and TMX (Localization Exchange and Context Protocol 0.2, draft)
+# Mapping to TBX and TMX (Localization Exchange and Context Protocol 0.3, draft)
 
 > **NAME note.** "Localization Exchange and Context Protocol" and `lxcp` are placeholders (see README.md).
 
@@ -21,11 +21,14 @@ ISO 30042:2019 (TBX 3), TBX-Basic dialect. TMX version: 1.4b.
 | `terms[].note` | `termSec/note` |
 | `termbase` | The TBX file's title (`tbxHeader/fileDesc/titleStmt/title`) |
 | `terms[].subState` | Vendor statuses with no TBX value, for example `xtm:FORBIDDEN` (mapped to `deprecated`) |
+| `doNotTranslate` | No TBX-Basic data category. UNCONFIRMED: a `descrip` or `note` the termbase defines for it; when exporting, a target `langSec` whose term equals the source term carries the same meaning for most tools. |
 
 Rules:
 
 - A `deprecated` term MUST NOT be used in a target (spec 7.4). Clients SHOULD treat `superseded` the same way
   unless the step's instructions say otherwise.
+- An entry with `doNotTranslate` keeps its source term unchanged in the target (spec 7.4). A tool's "forbidden"
+  translation is a term with status `deprecated`, not a separate flag.
 - A server MAY attach the full termbase for the work item as a TBX file in `context.references`; the `terms` list
   then carries only the entries that occur in the package (`termRefs`).
 

@@ -1,10 +1,10 @@
 {
-  "lxcpManual": "0.2",
+  "lxcpManual": "0.3",
   "manualVersion": "1.0.0",
   "binding": "native",
   "tool": {
     "name": "Example TMS",
-    "apiVersion": "LXCP 0.2"
+    "apiVersion": "LXCP 0.3"
   },
   "publisher": {
     "name": "Example TMS operator",

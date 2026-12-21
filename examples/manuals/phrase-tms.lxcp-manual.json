@@ -1,6 +1,6 @@
 {
-  "lxcpManual": "0.2",
-  "manualVersion": "0.1.0",
+  "lxcpManual": "0.3",
+  "manualVersion": "0.2.0",
   "utcp_version": "1.0.1",
   "binding": "mapped",
   "tool": {
@@ -67,6 +67,17 @@
       ]
     }
   ],
+  "session": {
+    "steps": [
+      {
+        "id": "me",
+        "call": { "call_template_type": "http", "http_method": "GET", "url": "https://${PHRASE_API_HOST}/web/api2/v1/auth/whoAmI" },
+        "expect": { "status": [200] },
+        "notes": ["Run once after sign-in: listWork needs the caller's user uid ($.session.me.body.user.uid). UNCONFIRMED: the path, its version, and the answer member user.uid."]
+      }
+    ],
+    "notes": ["Before 0.3 this manual saved the uid with setVars in whoami, so listWork worked only after whoami had run."]
+  },
   "customer": {
     "key": { "template": "project-{$.item.project.uid}" },
     "credentialSpansCustomers": true,
@@ -163,7 +174,6 @@
           "id": "me",
           "call": { "call_template_type": "http", "http_method": "GET", "url": "https://${PHRASE_API_HOST}/web/api2/v1/auth/whoAmI" },
           "expect": { "status": [200] },
-          "setVars": { "userUid": "$.response.body.user.uid" },
           "output": {
             "items": "$.response.body.user",
             "map": {
@@ -183,7 +193,7 @@
         {
           "id": "jobs",
           "inputs": {
-            "userUid": "$.vars.userUid",
+            "userUid": "$.session.me.body.user.uid",
             "pageNumber": "$.input.page",
             "pageSize": "$.input.limit"
           },
@@ -301,7 +311,7 @@
       "summary": "Download the job's MXLIFF at delivery time, write the delivered targets into it, upload it.",
       "modes": ["propose", "commit"],
       "proposeAs": "unconfirmed_target",
-      "staleCheck": "reread",
+      "staleCheck": { "method": "reread" },
       "fileRoundTrip": {
         "format": { "mediaType": "application/x-xliff+xml", "dialect": "phrase:mxliff", "base": "xliff-1.2" },
         "download": [

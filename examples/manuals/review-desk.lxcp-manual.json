@@ -1,0 +1,356 @@
+{
+  "lxcpManual": "0.3",
+  "manualVersion": "1.0.0",
+  "binding": "mapped",
+  "tool": {
+    "name": "Example Review Desk",
+    "edition": "self-hosted, one install on the operator's own machine",
+    "apiVersion": "v1"
+  },
+  "publisher": {
+    "name": "Example Review Desk operator",
+    "kind": "operator"
+  },
+  "hosts": ["127.0.0.1:8080"],
+  "verification": {
+    "status": "tested",
+    "date": "2026-12-20",
+    "report": "https://desk.example.org/lxcp/run-report-2026-12-20.json",
+    "proven": ["staleWrites", "allOrNothing", "customerIsolation"]
+  },
+  "notes": [
+    "A fictional example that shows the constructs new in LXCP 0.3: a session block, typed variables, $.client, receipt ids sent before the write, expect.errors, staleCheck covers, concat, output context, $.loop and proposals without an actor. The tool, its routes and the report do not exist.",
+    "The install runs on the operator's own machine, so its calls use plain http to a loopback host (spec 14.5).",
+    "A Review Desk key is pinned to one tenant and reaches only that tenant's documents. It has no work list, so the person names the documents to work on."
+  ],
+  "variables": {
+    "DESK_DOCUMENTS": {
+      "description": "The documents the person wants the client to work on, by the desk's document id.",
+      "type": "list",
+      "required": true,
+      "example": ["31", "32"]
+    },
+    "DESK_LANGUAGE": {
+      "description": "The target language of those documents, as the desk writes it (for example de_DE).",
+      "required": true,
+      "example": "de_DE"
+    }
+  },
+  "signIn": [
+    {
+      "id": "deskKey",
+      "method": "api_key",
+      "label": "Review Desk key",
+      "howToObtain": "A person opens Settings, Keys in the desk, creates a key for one tenant with the suggest permission, and pastes it into the client.",
+      "auth": { "auth_type": "api_key", "api_key": "Bearer ${LXCP_TOKEN}", "var_name": "Authorization", "location": "header" }
+    }
+  ],
+  "session": {
+    "steps": [
+      {
+        "id": "me",
+        "call": { "call_template_type": "http", "http_method": "GET", "url": "http://127.0.0.1:8080/api/v1/me" },
+        "expect": { "status": [200], "errors": [ { "status": 401, "code": "unauthenticated" } ] },
+        "notes": ["The key's own record: its id, its name and the tenant it is pinned to."]
+      }
+    ]
+  },
+  "customer": {
+    "key": { "template": "tenant-{$.session.me.body.tenant.id}" },
+    "credentialSpansCustomers": false,
+    "notes": [
+      "Documents do not name their tenant, so the key comes from the session block: the tenant the key is pinned to. The client's filter therefore checks the binding against the credential; the desk's own refusal (a document of another tenant answers 404) is the control, and the run report proved it."
+    ]
+  },
+  "content": {
+    "format": "vendor_markup",
+    "notes": ["Placeholders such as {count} and inline tags are part of the text. A delivered target keeps every one."]
+  },
+  "capabilities": {
+    "claiming": { "accept": false, "decline": false, "lease": false },
+    "delivery": { "segments": true, "modes": ["propose"], "maxSegments": 100, "submit": false },
+    "segmentStatus": { "states": ["initial", "translated", "reviewed"], "attention": ["none", "needs_edit"], "locked": true, "excluded": false },
+    "events": { "types": ["work.offered"], "webhooks": false },
+    "receipts": false,
+    "stepKinds": ["translate"],
+    "maxPageUnits": 50
+  },
+  "enforcement": {
+    "staleWrites": "tool",
+    "allOrNothing": "tool",
+    "idempotency": "client",
+    "selfReview": "client",
+    "customerIsolation": "tool",
+    "lockedSegments": "client",
+    "receipts": "client"
+  },
+  "statusTables": {
+    "rowStatus": {
+      "kind": "segmentStatus",
+      "rows": [
+        { "when": { "$.item.status": "todo" }, "set": { "state": "initial", "attention": "none", "subState": "desk:todo" } },
+        { "when": { "$.item.status": "draft" }, "set": { "state": "initial", "attention": "none", "subState": "desk:draft" } },
+        { "when": { "$.item.status": "flagged" }, "set": { "state": "translated", "attention": "needs_edit", "subState": "desk:flagged" } },
+        { "when": { "$.item.status": "done" }, "set": { "state": "translated", "attention": "none", "subState": "desk:done" } },
+        { "when": { "$.item.status": "signed_off" }, "set": { "state": "reviewed", "attention": "none", "subState": "desk:signed_off" } }
+      ]
+    },
+    "documentStatus": {
+      "kind": "workItemStatus",
+      "rows": [
+        { "when": { "$.item.rows": 0 }, "set": { "status": "pending", "subState": "desk:empty" } }
+      ],
+      "default": { "status": "in_progress", "subState": "desk:open" }
+    }
+  },
+  "maps": {
+    "workItem": {
+      "id": { "template": "desk-{$.item.id}-{$.item.language}" },
+      "title": "$.item.title",
+      "sourceLanguage": { "languageTag": "$.item.source_language" },
+      "targetLanguage": { "languageTag": "$.item.language" },
+      "step.kind": { "const": "translate" },
+      "scope": { "array": [ { "object": { "kind": { "const": "document" }, "id": { "template": "{$.item.id}" }, "name": "$.item.title" } } ] },
+      "status": { "lookup": "documentStatus", "from": "$.item", "field": "status" },
+      "subState": { "lookup": "documentStatus", "from": "$.item", "field": "subState" },
+      "segmentCount": "$.item.rows",
+      "assignment": { "object": { "mode": { "const": "fixed" }, "holder": { "object": { "kind": { "const": "agent" }, "isYou": { "const": true } } } } },
+      "ext.desk.documentId": "$.item.id",
+      "ext.desk.language": "$.item.language"
+    },
+    "unit": {
+      "id": { "template": "{$.item.id}" },
+      "name": { "template": "{$.item.file}#{$.item.key}" },
+      "segments": {
+        "array": [
+          {
+            "object": {
+              "id": { "const": "1" },
+              "source": "$.item.source",
+              "target": "$.item.target",
+              "state": { "lookup": "rowStatus", "from": "$.item", "field": "state" },
+              "attention": { "lookup": "rowStatus", "from": "$.item", "field": "attention" },
+              "subState": { "lookup": "rowStatus", "from": "$.item", "field": "subState" },
+              "locked": "$.item.locked",
+              "revision": { "hash": ["$.item.source", "$.item.target", "$.item.status", "$.item.locked"] },
+              "matches": {
+                "concat": [
+                  {
+                    "list": { "object": { "source": "$.each.source", "target": "$.each.target", "similarity": "$.each.score", "type": { "const": "tm" }, "origin": "$.each.memory" } },
+                    "forEach": "$.item.memory[*]"
+                  },
+                  {
+                    "list": { "object": { "source": "$.each.source_term", "target": "$.each.target_term", "similarity": { "const": 100 }, "type": { "const": "tb" }, "doNotTranslate": "$.each.keep", "forbidden": "$.each.banned" } },
+                    "forEach": "$.item.terms[*]"
+                  }
+                ]
+              },
+              "termRefs": { "list": { "template": "term-{$.each.id}" }, "forEach": "$.item.terms[*]" },
+              "proposals": {
+                "list": {
+                  "object": {
+                    "id": { "template": "{$.each.id}" },
+                    "target": "$.each.text",
+                    "status": { "const": "pending" },
+                    "reason": "$.each.comment",
+                    "label": "$.each.author_label"
+                  }
+                },
+                "forEach": "$.item.suggestions[*]",
+                "where": { "$.each.state": "open" }
+              },
+              "ext": { "object": { "desk": { "object": { "rowId": "$.item.id", "status": "$.item.status", "pagePosition": "$.loop.step.position" } } } }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "operations": {
+    "whoami": {
+      "summary": "The key's own record, read once by the session block.",
+      "steps": [
+        {
+          "id": "me",
+          "call": { "call_template_type": "http", "http_method": "GET", "url": "http://127.0.0.1:8080/api/v1/me" },
+          "expect": { "status": [200] },
+          "output": {
+            "items": "$.response.body",
+            "map": {
+              "actor.kind": { "const": "agent" },
+              "actor.id": { "template": "desk-key-{$.item.key.id}" },
+              "actor.name": "$.item.key.name",
+              "role": { "const": "translate" },
+              "permissions": { "const": ["read", "propose"] },
+              "credential.id": { "template": "desk-key-{$.item.key.id}" },
+              "credential.method": { "const": "api_key" }
+            }
+          }
+        }
+      ]
+    },
+    "listWork": {
+      "summary": "The documents the person named in DESK_DOCUMENTS, in DESK_LANGUAGE.",
+      "pagination": { "style": "none" },
+      "steps": [
+        {
+          "id": "documents",
+          "forEach": "$.vars.DESK_DOCUMENTS[*]",
+          "inputs": { "doc": "$.each", "lang": "$.vars.DESK_LANGUAGE" },
+          "call": { "call_template_type": "http", "http_method": "GET", "url": "http://127.0.0.1:8080/api/v1/documents/{doc}?lang={lang}" },
+          "expect": { "status": [200], "errors": [ { "status": 404, "code": "not_found", "notes": ["A document of another tenant answers 404 exactly like a missing one."] } ] },
+          "output": { "items": "$.response.body", "mapRef": "workItem" }
+        }
+      ],
+      "notes": ["The desk has no work list for a key; a list variable stands in for it."]
+    },
+    "getWorkItem": {
+      "steps": [
+        {
+          "id": "document",
+          "inputs": { "doc": "$.input.workItem.ext.desk.documentId", "lang": "$.input.workItem.ext.desk.language" },
+          "call": { "call_template_type": "http", "http_method": "GET", "url": "http://127.0.0.1:8080/api/v1/documents/{doc}?lang={lang}" },
+          "expect": { "status": [200] },
+          "output": { "items": "$.response.body", "mapRef": "workItem" }
+        }
+      ]
+    },
+    "accept": { "unsupported": true, "reason": "The person who made the key gave it the work; work starts on the first suggestion.", "clientAction": "skip" },
+    "decline": { "unsupported": true, "reason": "A key cannot hand work back; the person revokes it in Settings, Keys.", "clientAction": "ask_person" },
+    "renewLease": { "unsupported": true, "reason": "No leases.", "clientAction": "skip" },
+    "getPackage": {
+      "summary": "Rows of the document in one language: a page read, then one read per row for its memory hits, terms and open suggestions.",
+      "perSelector": false,
+      "unitFilter": true,
+      "pagination": { "style": "offset", "limitInput": "limit", "offsetInput": "offset", "maxLimit": 50, "stopWhen": "empty_page" },
+      "steps": [
+        {
+          "id": "page",
+          "if": { "$.input.units": { "exists": false } },
+          "inputs": { "doc": "$.input.workItem.ext.desk.documentId", "lang": "$.input.workItem.ext.desk.language", "offset": "$.input.offset", "limit": "$.input.limit" },
+          "call": { "call_template_type": "http", "http_method": "GET", "url": "http://127.0.0.1:8080/api/v1/documents/{doc}/rows?lang={lang}&offset={offset}&limit={limit}" },
+          "expect": { "status": [200] }
+        },
+        {
+          "id": "row",
+          "if": { "$.input.units": { "exists": false } },
+          "forEach": "$.steps.page.body.rows[*]",
+          "inputs": { "doc": "$.input.workItem.ext.desk.documentId", "rowId": "$.each.id" },
+          "call": { "call_template_type": "http", "http_method": "GET", "url": "http://127.0.0.1:8080/api/v1/documents/{doc}/rows/{rowId}" },
+          "expect": { "status": [200] },
+          "output": {
+            "items": "$.response.body",
+            "mapRef": "unit",
+            "context": {
+              "terms": {
+                "list": {
+                  "object": {
+                    "id": { "template": "term-{$.each.id}" },
+                    "termbase": { "const": "Project terms" },
+                    "doNotTranslate": "$.each.keep",
+                    "languages": {
+                      "array": [
+                        { "object": { "language": { "languageTag": "$.input.workItem.sourceLanguage" }, "terms": { "array": [ { "object": { "text": "$.each.source_term" } } ] } } },
+                        { "object": { "language": { "languageTag": "$.input.workItem.targetLanguage" }, "terms": { "array": [ { "object": { "text": "$.each.target_term" } } ] } } }
+                      ]
+                    }
+                  }
+                },
+                "forEach": "$.item.terms[*]"
+              }
+            }
+          },
+          "notes": ["Inside the unit map, $.each is the element of the innermost list and $.loop.step is the page entry this run was made for."]
+        },
+        {
+          "id": "reread",
+          "if": { "$.input.units": { "exists": true } },
+          "forEach": "$.input.units[*]",
+          "inputs": { "doc": "$.input.workItem.ext.desk.documentId", "rowId": "$.each" },
+          "call": { "call_template_type": "http", "http_method": "GET", "url": "http://127.0.0.1:8080/api/v1/documents/{doc}/rows/{rowId}" },
+          "expect": { "status": [200] },
+          "output": { "items": "$.response.body", "mapRef": "unit" }
+        }
+      ],
+      "notes": ["Terms found on a row go to the package context once (deduplicated by id) and are referenced from the segment with termRefs; they are also offered as tb matches beside the memory hits."]
+    },
+    "deliverSegments": {
+      "summary": "Propose: one call with one suggestion per delivered segment. The desk stores all of them or none.",
+      "modes": ["propose"],
+      "proposeAs": "proposal",
+      "staleCheck": {
+        "method": "native_precondition",
+        "covers": ["target", "state"],
+        "notes": ["The desk compares each suggestion's expected_target and expected_status with the row. A lock or a source change between the client's re-read and the call is not caught by the desk."]
+      },
+      "maxSegments": 100,
+      "steps": [
+        {
+          "id": "suggest",
+          "inputs": {
+            "doc": "$.input.workItem.ext.desk.documentId",
+            "body": {
+              "object": {
+                "lang": "$.input.workItem.ext.desk.language",
+                "client": "$.client.name",
+                "suggestions": {
+                  "list": {
+                    "object": {
+                      "row": { "number": "$.each.unit" },
+                      "expected_target": { "coalesce": ["$.each.current.target", { "const": "" }] },
+                      "expected_status": "$.each.current.ext.desk.status",
+                      "text": "$.each.target",
+                      "comment": {
+                        "coalesce": [
+                          { "template": "{$.each.reason} [lxcp receipt {$.each.receipt}, session {$.client.session}]" },
+                          { "template": "{$.each.reason} [lxcp receipt {$.each.receipt}]" }
+                        ]
+                      }
+                    }
+                  },
+                  "forEach": "$.input.segments[*]"
+                }
+              }
+            }
+          },
+          "call": { "call_template_type": "http", "http_method": "POST", "url": "http://127.0.0.1:8080/api/v1/documents/{doc}/suggestions", "content_type": "application/json", "body_field": "body" },
+          "expect": {
+            "status": [200],
+            "errors": [
+              {
+                "status": 409,
+                "when": { "$.response.body.error": "outdated" },
+                "code": "stale",
+                "stale": { "items": "$.response.body.outdated[*]", "unit": { "template": "{$.item.row}" } },
+                "notes": ["The desk stored nothing; the client re-reads the listed rows and reports stale with their current revisions."]
+              },
+              { "status": 409, "code": "wrong_status", "notes": ["Any other 409: the document is closed."] },
+              { "status": 423, "code": "invalid", "notes": ["A row is locked; the desk stored nothing."] }
+            ]
+          },
+          "output": {
+            "items": "$.response.body.created[*]",
+            "map": {
+              "unit": { "template": "{$.item.row}" },
+              "segment": { "const": "1" },
+              "proposal": { "template": "{$.item.id}" },
+              "outcome": { "const": "proposed" }
+            }
+          },
+          "notes": [
+            "The comment carries the client's receipt id (made before the call, spec 15.5), so a re-read after a lost answer shows whether the suggestion landed.",
+            "When the client has no working session, the first comment template is null and the second is used (spec 14.6)."
+          ]
+        }
+      ]
+    },
+    "deliverFile": { "unsupported": true, "reason": "A key cannot upload files.", "clientAction": "refuse" },
+    "submit": { "unsupported": true, "reason": "A person signs the document off in the desk.", "clientAction": "ask_person" },
+    "events": {
+      "via": "poll",
+      "pollOperation": "listWork",
+      "minIntervalSeconds": 60,
+      "synthesizes": ["work.offered"]
+    }
+  }
+}

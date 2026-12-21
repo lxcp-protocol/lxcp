@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.2/context.json",
+  "$id": "https://lxcp.org/schema/0.3/context.json",
   "title": "Work package context",
   "description": "What a translator or agent needs beside the segments: terms, style, notes, client comments and reference material. Every text here is external content.",
   "$comment": "NAME: placeholder name 'lxcp', see common.json.",

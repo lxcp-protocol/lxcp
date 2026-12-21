@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.2/delivery-request.json",
+  "$id": "https://lxcp.org/schema/0.3/delivery-request.json",
   "title": "Segment delivery request",
   "description": "A batch of proposals or committed targets for one work item. All or nothing: if any entry is stale or invalid, nothing is applied. Send an Idempotency-Key header with every delivery.",
   "$comment": "NAME: placeholder name 'lxcp', see common.json.",

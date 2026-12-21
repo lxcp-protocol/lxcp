@@ -8,7 +8,7 @@
   },
   "response": {
     "status": 200,
-    "headers": { "Content-Type": "application/json", "lxcp-version": "0.2" },
+    "headers": { "Content-Type": "application/json", "lxcp-version": "0.3" },
     "body": {
       "id": "rc_1002",
       "segment": { "workItem": "wi_456", "unit": "u2", "segment": "s1" },

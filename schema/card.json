@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.2/card.json",
+  "$id": "https://lxcp.org/schema/0.3/card.json",
   "title": "Discovery card",
   "description": "Served without sign-in at /.well-known/lxcp. At most 8192 bytes as served. Never names a customer, a person or a credential.",
   "$comment": "NAME: placeholder name 'lxcp', see common.json.",

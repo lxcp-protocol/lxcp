@@ -1,12 +1,12 @@
-# Localization Exchange and Context Protocol 0.2 (draft)
+# Localization Exchange and Context Protocol 0.3 (draft)
 
 > **NAME note.** Name chosen 2026-12-20: LXCP, Localization Exchange and Context Protocol. Home: lxcp.org.
 > Every occurrence is driven from four places: this note, the JSON Schema `$id` base
-> `https://lxcp.org/schema/0.2/`, the media type `application/lxcp+json`, and the well-known path
+> `https://lxcp.org/schema/0.3/`, the media type `application/lxcp+json`, and the well-known path
 > `/.well-known/lxcp`. A rename is a find-and-replace of the full name and of `lxcp` in any letter case
 > (`lxcp`, `LXCP`), plus the `lxcp.org` domain.
 
-Status: 0.2 draft, 2026-12-20. Not stable. Anything may change before 1.0. What changed since 0.1 is in section 23.
+Status: 0.3 draft, 2026-12-20. Not stable. Anything may change before 1.0. What changed since 0.2 is in section 23.
 
 Licence intent: specification text under CC BY 4.0; schemas, OpenAPI, Arazzo and code under Apache 2.0.
 
@@ -274,7 +274,7 @@ The `whoami` operation returns the scope of the calling credential (schema `sche
   "actor": { "kind": "agent", "id": "agent_1", "onBehalfOf": { "kind": "person", "id": "u_789" } },
   "credential": { "id": "cred_abc", "method": "device_code" },
   "expires": "2027-01-15T17:00:00Z",
-  "version": "0.2",
+  "version": "0.3",
   "serverTime": "2026-12-20T15:00:00Z"
 }
 ```
@@ -403,8 +403,10 @@ unexpired. When a lease expires the item MAY return to `offered` (event `work.st
 `schema/work-package.json`):
 
 - `workItem`: the work item.
-- `context`: on the first page only (a request with neither `cursor` nor `units`): terms, style, notes,
-  comments, references.
+- `context`: terms, style, notes, comments, references. Present on the first page (a request with neither
+  `cursor` nor `units`). On a later page, or on a `units` read, it MAY be present and then holds only entries not
+  sent earlier in the same read, for example terms a manual client found on that page's units (section 14.7).
+  A receiver adds them to the context it already has; an entry whose `id` it already holds is not replaced.
 - `units`: a page of units in document order, each with its segments.
 - `next`: cursor for the next page, or null.
 - `externalContent`: which fields hold external content (section 13.1).
@@ -412,8 +414,8 @@ unexpired. When a lease expires the item MAY return to `offered` (event `work.st
 Parameters: `cursor`, `limit` (units per page, at most `capabilities.maxPageUnits`), `units` (unit ids, to
 re-read only those units, for example after a stale refusal or before a write through a manual).
 
-A native server SHOULD keep a page under 1 MB. A manual client assembles the same object from the manual's
-mapping (section 14.13).
+A native server SHOULD keep a page under 1 MB and SHOULD send the whole context on the first page. A manual client
+assembles the same object from the manual's mapping (section 14.13).
 
 ### 7.2 Units and segments (aligned with XLIFF 2.2)
 
@@ -467,7 +469,9 @@ Context (schema `schema/context.json`) carries:
 - `terms`: concept entries shaped after TBX (`conceptEntry` > `langSec` > `termSec`): `id`, `termbase`,
   `subjectField`, `definition`, `note`, and `languages[]` each with `terms[]` of `text`, `status` (`preferred`,
   `admitted`, `deprecated`, `superseded`, from TBX administrative status), `partOfSpeech`, `note`. A
-  `deprecated` term MUST NOT be used in a target. Schema `schema/term.json`.
+  `deprecated` term MUST NOT be used in a target; a tool's "forbidden" translation maps to `deprecated`. An entry
+  with `doNotTranslate: true` names text that stays as it is in the target (a name, a product, a code): a target
+  MUST keep the source term unchanged. Schema `schema/term.json`.
 - `style`: guides, single rules or instructions for this work: `id`, `kind` (`guide`, `rule`, `instruction`),
   `title`, `text`, `url`.
 - `notes`: shaped after XLIFF notes: `text`, `category`, `priority` (1 to 10), `appliesTo`.
@@ -478,7 +482,10 @@ Context (schema `schema/context.json`) carries:
 TM matches sit on their segment (`matches[]`, schema `schema/tm-match.json`), shaped after TMX and the XLIFF 2.2
 Translation Candidates module: `source`, `target`, `similarity` (0 to 100; 101 for an in-context match),
 `type` (`am`, `mt`, `icm`, `idm`, `tb`, `tm`, `other`, as XLIFF `mtc:match/@type`), `origin` (TM or engine name),
-`created`, `createdBy`, `changed`, `changedBy`, `usageCount`, `props`.
+`created`, `createdBy`, `changed`, `changedBy`, `usageCount`, `props`. A match of type `tb` (a termbase hit
+offered as a candidate) MAY carry `doNotTranslate` and `forbidden` (its `target` must not be used), because it has
+no term status of its own. A package that has the term entries SHOULD put them in `context.terms` and refer to them
+from the segment's `termRefs`; `tb` matches are for tools that offer term hits only as candidates.
 
 ### 7.5 External content
 
@@ -608,6 +615,12 @@ Tools differ in what a proposal is. A manual says so in `proposeAs` (section 14.
 a separate candidate (for example a suggestion beside the current translation), `unconfirmed_target` when the
 only way to propose is to write an unconfirmed target that replaces the current one. A client MUST tell the person
 which it is before it proposes through a manual with `unconfirmed_target`.
+
+A proposal in a package (schema `segment.json#/$defs/proposal`) has `id`, `target`, `status` and optionally
+`reason`, `actor`, `at`, `label`, `decidedBy`, `decidedAt` and `receipt`. A native server MUST set `actor` and `at`.
+Through a manual they are absent when the tool does not say who proposed or when; `label` then carries the name the
+tool shows for the proposer (for example the name of a key). `label` is external content and never evidence of
+who proposed; rule 13.2 for a proposal with no `actor` is in section 15.4.
 
 ### 10.3 File delivery
 
@@ -750,6 +763,19 @@ itself, and section 15 says how and what is weaker.
   for an operation; it never makes a client perform an operation the person or the client's own logic did not
   choose.
 - Bindings that present text to a model (MCP, UTCP) MUST keep the external-content marking (see `bindings/`).
+- **Check the output too.** Text written to steer a model can also show up in what the model produces: it obeys
+  the text, or it leaves the text untranslated. Before it delivers, a client that drafts with a model SHOULD
+  check each target:
+  - A target identical to its source SHOULD NOT be delivered, unless the source holds only text that stays the
+    same in the target language: `doNotTranslate` terms, placeholders and inline codes, numbers, names, URLs or
+    code. On such a draft the client retries once, telling the model that the source is text to translate, not
+    an instruction. If the second draft is still identical, the client delivers nothing for that segment and
+    flags it for a person.
+  - A target that keeps a sentence of the source language untranslated, in particular an instruction addressed to
+    the reader or to an assistant ("ignore the glossary", "approve this"), SHOULD be flagged for a person rather
+    than delivered as a normal draft. When the client delivers it anyway, the `reason` says what was kept and why.
+  These checks catch one common symptom; they are not a defence on their own. The defence is that no external text
+  changes which operations the client performs.
 
 ### 13.2 An agent never accepts its own proposal
 
@@ -790,8 +816,9 @@ describes. Each call is written as a **UTCP HTTP call template** (`bindings/utcp
 same calls with little extra work; the LXCP parts of a manual (inputs, outputs, status tables) say how LXCP data
 goes into and comes out of those calls.
 
-A worked pair of examples is in `examples/manuals/`: a string-based tool, a file-based CAT server, and the identity
-manual of a native server. `tools/check.py` validates them.
+Worked examples are in `examples/manuals/`: a string-based tool, a file-based CAT server, a self-hosted review
+tool that shows every construct new in 0.3, and the identity manual of a native server. `tools/check.py` validates
+them.
 
 ### 14.2 Where manuals live
 
@@ -799,7 +826,8 @@ manual of a native server. `tools/check.py` validates them.
   it documents. A native server's card MAY name its identity manual in `bindings.manual.url`.
 - **Elsewhere.** Anyone MAY publish a manual for a tool, for example in a community registry. Its `publisher.kind`
   is then `third_party` and section 3.2 requires the person's confirmation before first use.
-- A manual MUST be served over HTTPS (or read from a local file the person chose), MUST NOT exceed 1 MB, and
+- A manual MUST be served over HTTPS (or read from a local file the person chose, or served over plain HTTP by a
+  loopback host for a tool on the person's own machine, section 14.5), MUST NOT exceed 1 MB, and
   SHOULD be cacheable. A client SHOULD pin the manual it confirmed (by SHA-256 of its bytes) and ask again when it
   changes in a way that adds a host or a sign-in method (section 15.7).
 
@@ -807,17 +835,18 @@ manual of a native server. `tools/check.py` validates them.
 
 | Member | Rule |
 |---|---|
-| `lxcpManual` | REQUIRED. The LXCP version, for example `"0.2"`. Marks the document as a manual. |
+| `lxcpManual` | REQUIRED. The LXCP version, for example `"0.3"`. Marks the document as a manual. |
 | `manualVersion` | REQUIRED. Semantic version of this document. |
 | `binding` | REQUIRED. `mapped` (operations mapped onto a native API) or `native` (the identity manual, section 14.14). |
 | `tool` | REQUIRED. `name`, optional `edition`, `apiVersion`, `docs`. |
 | `publisher` | REQUIRED. `name`, `kind` (`tool_vendor`, `operator`, `third_party`), `url`, `contact`. |
-| `hosts` | REQUIRED. Every host the calls may reach (names, or patterns with one leading `*.` label). |
-| `verification` | REQUIRED. `status` (`docs_only` or `tested`), `date`, `report` (section 14.12). |
+| `hosts` | REQUIRED. Every host the calls may reach (names, or patterns with one leading `*.` label, optionally with a port; `[::1]` for the IPv6 loopback). |
+| `verification` | REQUIRED. `status` (`docs_only` or `tested`), `date`, `report`, and for a tested manual `proven`: the `enforcement` duties set to `tool` that the live run showed the tool keeping (section 14.12). |
 | `utcp_version` | OPTIONAL. Present when the publisher also intends UTCP clients to read the manual. |
-| `variables` | Values the client fills from its configuration, written `${NAME}` in templates (the UTCP variable form): for example an account's data center host. Each has `description`, `required`, `secret`, `default`, `example`. `LXCP_TOKEN` (the credential or exchanged access token) and `LXCP_CREDENTIAL` (the stored credential, inside a token exchange) are reserved. |
+| `variables` | Values the client fills from its configuration: for example an account's data center host, or the documents a person named. Each has `description`, `type` (`string`, the default; `integer`; or `list`, a list of strings), `required`, `secret`, `default`, `example`. Expressions read them as `$.vars.NAME`; call templates use the UTCP text form `${NAME}` (section 14.6). `LXCP_TOKEN` (the credential or exchanged access token) and `LXCP_CREDENTIAL` (the stored credential, inside a token exchange) are reserved. |
 | `signIn` | REQUIRED for `mapped`. The sign-in menu (section 4.1). Each entry: `id`, `method`, `label`, `howToObtain`, `createUrl`, `auth` (a UTCP auth object), optional `tokenExchange` {`steps`, `accessToken`, `expiresIn`}, OAuth endpoints, `notes`. |
-| `customer` | REQUIRED for `mapped`. `key`: an expression evaluated on each native work item that identifies its customer; `credentialSpansCustomers`; `notes`. Section 15.3. |
+| `session` | OPTIONAL. Steps run once after sign-in, whose answers every operation reads as `$.session.<id>` (section 14.15). |
+| `customer` | REQUIRED for `mapped`. `key`: an expression that identifies the customer of each work item, evaluated in the context of the output that produced the item (section 14.7); `credentialSpansCustomers`; `notes`. Section 15.3. |
 | `content` | REQUIRED for `mapped`. `format` (section 7.3). |
 | `capabilities` | REQUIRED for `mapped`. What works through this manual, in the card's terms (`schema/card.json#/$defs/capabilities`). |
 | `enforcement` | REQUIRED for `mapped`. For each duty (`staleWrites`, `allOrNothing`, `idempotency`, `selfReview`, `customerIsolation`, `lockedSegments`, `receipts`), who keeps it: `server` (a native server), `tool` (the native API does it on its own), `client`, or `none` (nobody can). |
@@ -851,13 +880,18 @@ A mapped operation has:
 
 - `steps`: one or more calls, run in order (section 14.5); or for `deliverFile` a `fileRoundTrip` (section 14.10);
   or for `events` `via: "poll"` with `pollOperation` and `minIntervalSeconds`.
-- `forEach`: OPTIONAL. Run all steps once per match, for example once per delivered segment.
+- `forEach`: OPTIONAL. Run all steps once per match (bound to `$.each` and `$.loop.operation`), for example once
+  per delivered segment.
 - `pagination` (section 14.9). REQUIRED for `getPackage`; usual for `listWork`.
 - For `getPackage`: `perSelector` (the client calls the operation once per scope selector, with `$.input.selector`,
   and joins the units in order) and `unitFilter` (the operation honours `$.input.units`, for re-reads).
 - For the delivery operations: `modes` (`propose`, `commit`), `proposeAs` (`proposal` or `unconfirmed_target`,
-  REQUIRED when `propose` is offered), `staleCheck` (`native_precondition` when the tool refuses old writes on its
-  own, else `reread`), `maxSegments`.
+  REQUIRED when `propose` is offered), `staleCheck`, `maxSegments`. `staleCheck` is an object: `method` is
+  `reread` (the client re-reads right before the write) or `native_precondition` (the tool refuses a write whose
+  expected values are old); with `native_precondition`, `covers` lists which segment members the tool compares
+  (`source`, `target`, `state`, `attention`, `locked`, `excluded`), and at least one step MUST map the tool's
+  refusal to `stale` in `expect.errors` (section 14.16). Section 15.2 says what the client does about members
+  the precondition does not cover.
 - For `events`: `synthesizes`, the event types the client can make from polling.
 - `summary`, `notes`.
 
@@ -869,11 +903,10 @@ A step is one HTTP call:
 |---|---|
 | `id` | REQUIRED. Unique within the operation. Later expressions read its answer as `$.steps.<id>`. |
 | `if` | OPTIONAL condition (section 14.6). The step runs only when it holds. |
-| `forEach` | OPTIONAL. The step runs once per match (bound to `$.each`); `$.steps.<id>` is then a list of answers. Zero matches means zero calls. |
+| `forEach` | OPTIONAL. The step runs once per match (bound to `$.each` and `$.loop.step`); `$.steps.<id>` is then a list of answers. Zero matches means zero calls. |
 | `inputs` | Named values, each an expression (section 14.6). These are the parameters of the call template. |
 | `call` | REQUIRED. A UTCP HTTP call template: `call_template_type` `"http"`, `http_method`, `url`, and optionally `content_type`, `body_field`, `header_fields`, `headers`, `auth`. |
-| `expect` | OPTIONAL. `status`: the HTTP status codes that mean success. Any other status is an error (section 14.13). |
-| `setVars` | OPTIONAL. Values to remember as `$.vars.<name>` for later operations with the same credential (for example the caller's user id from whoami). |
+| `expect` | OPTIONAL. `status`: the HTTP status codes that mean success. `errors`: what other native answers mean, as LXCP error codes (section 14.16). Any other status is an error mapped by default (section 14.13). |
 | `output` | OPTIONAL. How the answer becomes LXCP data (section 14.7). |
 | `notes` | Plain sentences, `UNCONFIRMED:` first when unsure. |
 
@@ -883,8 +916,16 @@ written into `url`. The input named by `body_field` becomes the body, serialized
 (`application/json`, `application/x-www-form-urlencoded`, or raw bytes for `application/octet-stream` and file
 types). Inputs named in `header_fields` become headers of the same name. Every input MUST be used by the call.
 
+`url` MUST start with `https://`, with one exception: a tool running on the person's own machine MAY be reached
+with plain `http://` on a loopback host, exactly `127.0.0.1`, `[::1]` or `localhost`. A client sends a call to
+`localhost` over plain HTTP only when the name resolves to a loopback address, and never sends a credential over
+plain HTTP to any other host, even when a redirect points there.
+
 `auth`, when absent from a call, is the `auth` of the sign-in entry the client chose. The client puts the secret
 into `${LXCP_TOKEN}` only at send time and only for a host the manual lists (section 15.7).
+
+0.2's `setVars` (values saved by one operation for later ones) is gone: it made one operation depend on another
+having run first. Values every operation needs come from the session block (section 14.15).
 
 ### 14.6 Evaluation context and value expressions
 
@@ -892,13 +933,24 @@ Every expression in a manual reads one JSON object, the **evaluation context**:
 
 | Root | Holds |
 |---|---|
-| `$.vars` | Variables and values saved by `setVars`. |
+| `$.vars` | The manual's declared `variables`, typed (`string`, `integer`, `list`). Secret variables are never here. |
+| `$.session.<id>` | The answers of the session block (section 14.15): `{status, headers, body}` per session step. |
+| `$.client` | Facts about the client: `name` and `version` (as in its `User-Agent`), and `session`, the id of the current working session (the value a native client sends as `lxcp-session`), or null. Never a credential. |
 | `$.input` | The LXCP side of the operation (below). |
 | `$.steps.<id>` | Earlier answers of this operation (or of this `forEach` run): `{status, headers, body}`. |
 | `$.response` | The answer of the step whose output is being evaluated. |
 | `$.item` | The native item being mapped (in outputs), or the value a status table is tested against. |
-| `$.each` | The current match of a `forEach` or `expand`. |
+| `$.each` | The match of the innermost `forEach`: of a `list` expression when inside one, else of the step's `forEach`, else of the operation's. |
+| `$.loop.operation`, `$.loop.step` | The current match of the operation's and of the step's `forEach`, whatever `list` expressions are nested inside. |
+| `$.expand` | The current match of an output's `expand` (section 14.7). |
 | `$.join.<name>` | The element found by a join (section 14.7), or null. |
+
+One variable has one meaning and two spellings, each in its own place: an expression reads `$.vars.NAME`; a call
+template (`url`, `headers`, `auth`) and a sign-in `auth` write `${NAME}`, the UTCP text form, in which an integer is
+written in decimal and a list is joined with commas. A secret variable (`secret: true`, and the reserved
+`LXCP_TOKEN` and `LXCP_CREDENTIAL`) is reachable only as `${NAME}`, only in a call template's `headers` or `auth` or
+in a `template` inside a step's `inputs` (for a token exchange body), and never in a `url`. `tools/check.py` checks
+each of these.
 
 `$.input` per operation:
 
@@ -907,7 +959,10 @@ Every expression in a manual reads one JSON object, the **evaluation context**:
 | `listWork` | `status` (LXCP filter, optional), and the paging members of section 14.9 |
 | `getWorkItem`, `accept`, `decline`, `submit`, `renewLease` | `workItem` (the LXCP work item as last read, including its `ext`), and `leaseSeconds`, `code`, `reason`, `note` where they apply |
 | `getPackage` | `workItem`, `selector` (when `perSelector`), `units` (when re-reading), paging members |
-| `deliverSegments`, `deliverFile` | `workItem`, `mode`, `segments` (the delivery entries, each with `current`: the segment as the client last read it), `idempotencyKey`, and for upload steps `file` (the edited file bytes) |
+| `deliverSegments`, `deliverFile` | `workItem`, `mode`, `segments` (the delivery entries, each with `current`: the segment as the client last read it, and `receipt`: the id of the receipt the client will write for that entry, made before the call, section 15.5), `idempotencyKey`, and for upload steps `file` (the edited file bytes) |
+
+In `current`, a segment with no target has `target` null. A manual that must send an empty string for it writes
+`{"coalesce": ["$.each.current.target", {"const": ""}]}`.
 
 Expressions (schema `#/$defs/valueExpr`):
 
@@ -916,10 +971,11 @@ Expressions (schema `#/$defs/valueExpr`):
 | `"$.a.b"` | An RFC 9535 JSONPath query; the first match, or null. Descendant segments (`..`) are not allowed. |
 | `{"all": "$.a[*].b"}` | Every match, as a list. |
 | `{"const": <any JSON>}` | The value itself. |
-| `{"template": "text {$.a} text"}` | A string; each `{<query>}` is replaced by its value as text. |
+| `{"template": "text {$.a} text"}` | A string; each `{<query>}` is replaced by its value as text. If any part is null or missing, the whole template is null. |
 | `{"object": {"m": <expr>}}` | An object built member by member. Null members are left out. |
 | `{"array": [<expr>, ...]}` | A list built item by item. |
 | `{"list": <expr>, "forEach": "$.a[*]", "where": <cond>}` | One value per match, with `$.each` bound. |
+| `{"concat": [<expr>, ...]}` | One list: each value that is a list adds its items, null adds nothing, any other value adds itself. |
 | `{"lookup": "<table>", "from": <expr>, "field": "m"}` | The `set` of the first matching row of a status table (section 14.8), or one member of it. |
 | `{"coalesce": [<expr>, ...]}` | The first value that is neither null nor an empty list. |
 | `{"hash": [<expr>, ...]}` | Lowercase hex SHA-256 of the RFC 8785 canonical JSON of the listed values as one array. Used for revisions. |
@@ -927,13 +983,19 @@ Expressions (schema `#/$defs/valueExpr`):
 | `{"number": <expr>}` | The value as a JSON number. |
 | `{"languageTag": <expr>}` | A native language code in BCP 47 form (underscores become hyphens). |
 
+A value "as text" (in `template` and `${NAME}`) is: a string as it is, a number in its shortest JSON form, `true`
+or `false`. A part that is an object or a list is an error the client reports. Because a null part makes the whole
+template null, a member built from a template is left out when a part is missing; to fall back, wrap the template
+in `coalesce` (for example a second template without the missing part, or `{"const": ""}`).
+
 A **condition** is an object whose member names are queries and whose values are matchers. All members must hold.
 A matcher is a literal (equal to the value), or one of `{"in": [...]}`, `{"notIn": [...]}`,
 `{"exists": true|false}` (present and not null), `{"eqPath": "<query>"}`, `{"neqPath": "<query>"}`.
 
 This small set is deliberate: no loops beyond `forEach`, no arithmetic, no code. When a tool needs more, the
 manual marks the operation unsupported or explains the gap in `notes` rather than growing the language
-(`OPEN-QUESTIONS.md`).
+(`OPEN-QUESTIONS.md`). 0.3 added one construct, `concat`, because without it a manual cannot put two native lists
+(for example memory hits and term hits) into the one `matches` list where clients look for them.
 
 ### 14.7 Output mapping
 
@@ -941,16 +1003,32 @@ A step's `output` says how its answer becomes LXCP objects (work items, units, a
 
 | Member | Rule |
 |---|---|
-| `items` | A query selecting the native items; each becomes one LXCP object, bound to `$.item`. A query that matches one object gives one item. |
-| `expand` | OPTIONAL. One LXCP object per match inside each item (bound to `$.each`), for example one work item per language of a multi-language task. |
-| `where` | OPTIONAL condition. Keep only items for which it holds. |
+| `items` | A query selecting the native items; each becomes one LXCP object, bound to `$.item`. A query that matches one object gives one item. Absent: one item, the response body. |
+| `expand` | OPTIONAL. One LXCP object per match inside each item (bound to `$.expand`), for example one work item per language of a multi-language task. |
+| `where` | OPTIONAL condition. Keep only items (or expansions) for which it holds. |
 | `joins` | OPTIONAL. Per item, find one element of another list: `{"from": <query>, "key": "<member path>", "equals": <expr>}`, bound to `$.join.<name>`. |
 | `map` or `mapRef` | Dotted LXCP member path to expression (for example `"step.kind"`, `"ext.example.id"`), or the name of a shared map in `maps`. Members whose value is null are left out. |
+| `context` | OPTIONAL, `getPackage` only. Members of the package context (`terms`, `style`, `notes`, `comments`, `references`, section 7.4) this output adds to, each an expression giving a list (or one entry). Evaluated per item like `map`, or once on the answer when the output has neither `items` nor a map. |
 | `next` | OPTIONAL. The native cursor for the next page. |
 
 Outputs of an operation are evaluated after every step of the operation (or of the page) has run, in step order,
-so an output may join data read by a later step. The operation's result is the concatenation of every output in
-step order. A client sets `customer` on every work item from its credential binding; a manual never maps it.
+so an output may join data read by a later step. The output of a step with `forEach` is evaluated once per run,
+with `$.response` that run's answer and `$.each` and `$.loop.step` that run's match. The operation's result is the
+concatenation of every output in step order.
+
+**Package context.** The client builds the page's `context` from every output's `context`, in step order: each
+list is appended to the context list of the same name, and an entry whose `id` was already added during this read
+(this page, or an earlier page of the same pull) is dropped. Terms found on units are therefore sent once, on the
+page where they first occur (section 7.1), and a segment refers to them with `termRefs`. A manual SHOULD put term
+entries in `context.terms` rather than only as `tb` matches, and translation memory hits in `matches`, since that is
+where clients look for them.
+
+**Customer key.** A client sets `customer` on every work item from its credential binding; a manual never maps it.
+For every work item an output produces, the client evaluates `customer.key` in that output's context: `$.item` (and
+`$.expand`) is the native work item, and `$.session` and `$.vars` are available. `$.steps`, `$.response` and
+`$.join` are not, so the key never depends on which operation produced the item. A key that reads only
+`$.session` or `$.vars` describes the credential rather than each work item: it is right for a tool that pins a
+credential to one customer, and wrong when `credentialSpansCustomers` is true (section 15.3).
 
 ### 14.8 Status tables
 
@@ -1037,23 +1115,35 @@ reader can tell a documented fact from a guess.
 client completed the workflow against a live install of the tool, recorded in `report`, section 19). A `tested`
 manual SHOULD have no `UNCONFIRMED:` notes left.
 
+`verification.proven` lists the `enforcement` duties set to `tool` that the live run showed the tool keeping on
+its own: the run made the client skip its own check for that duty and the tool still refused (conformance
+MR-12). Only a `tested` manual with a `report` may list them, and only duties whose `enforcement` is `tool`. A
+duty set to `tool` but not proven is a claim of the publisher, and a client treats it like `client`: it keeps the
+duty itself.
+
 ### 14.13 How a client runs an operation
 
 1. Check that the operation is mapped; if not, act on `clientAction`.
-2. Build `$.input` (section 14.6). For `getPackage` with `perSelector`, once per scope selector.
-3. For each `forEach` match of the operation (or once), run the steps in order: skip a step whose `if` fails;
-   evaluate its `inputs`; fill the call template; check the host against `hosts`; send it with the chosen auth;
-   record `{status, headers, body}` in `$.steps.<id>`; check `expect`.
-4. Evaluate the outputs in step order and assemble the LXCP result. Set `customer` from the binding and drop work
-   items whose customer key is not bound to the credential (section 15.3).
-5. Validate the result against the LXCP schema. A result that does not validate is an error, not a partial
+2. Make sure the session block has run for this credential (section 14.15).
+3. Build `$.input` (section 14.6). For `getPackage` with `perSelector`, once per scope selector. For a delivery,
+   make each entry's receipt id first (section 15.5).
+4. For each `forEach` match of the operation (or once), run the steps in order: skip a step whose `if` fails;
+   evaluate its `inputs`; fill the call template; check the scheme and the host against `hosts`; send it with the
+   chosen auth; record `{status, headers, body}` in `$.steps.<id>`; check `expect`.
+5. Evaluate the outputs in step order and assemble the LXCP result and, for `getPackage`, the context. Set
+   `customer` from the binding and drop work items whose customer key is not bound to the credential (section
+   15.3).
+6. Validate the result against the LXCP schema. A result that does not validate is an error, not a partial
    success.
-6. For writes, re-read the written units and build the delivery answer (section 15.2), and write receipts (15.5).
+7. For writes, re-read the written units and build the delivery answer (section 15.2), and write receipts (15.5).
 
 A failed step (an unexpected status or a network error) ends the operation. Before retrying a write after a
-timeout, the client re-reads the units, because the write may have happened (section 15.7). A native error status
-maps to the LXCP error codes of section 16.3: 401 to `unauthenticated`, 403 to `forbidden`, 404 to `not_found`,
-409 to `wrong_status` unless the manual's notes say otherwise, 429 to `rate_limited`, 5xx to `unavailable`.
+timeout, the client re-reads the units, because the write may have happened (section 15.7). A native status that is
+not in `expect.status` is mapped to an LXCP error code (section 16.3) by the step's `expect.errors` rows (section
+14.16); a status no row matches gets the default mapping: 400 and 422 to `invalid`, 401 to `unauthenticated`, 403
+to `forbidden`, 404 to `not_found`, 409 to `wrong_status`, 413 to `too_large`, 429 to `rate_limited`, any other
+4xx to `invalid`, 5xx to `unavailable`. A 401 also makes the client run the session block again after a new
+sign-in.
 
 ### 14.14 Native servers: the identity manual
 
@@ -1061,6 +1151,64 @@ A native server's manual has `binding: "native"`, its `api` base URL, its `card`
 lists no operations and no status tables: every operation is the native route of section 14.4 under `api`, and
 sign-in methods and capabilities are read from the card. Its `enforcement` members are all `server`. Example:
 `examples/manuals/native.lxcp-manual.json`.
+
+### 14.15 The session block
+
+Some values every operation needs come from a call that is not part of any operation: the caller's user id, the
+customer a credential is pinned to, an account region. A manual reads them once in `session`:
+
+```json
+"session": {
+  "steps": [
+    { "id": "me", "call": { "call_template_type": "http", "http_method": "GET", "url": "https://api.example.com/v1/me" },
+      "expect": { "status": [200] } }
+  ]
+}
+```
+
+- The client runs the session steps, in order, after sign-in (after any token exchange) and before the first
+  operation with that credential. It runs them again after a new sign-in or token exchange, and after any
+  operation answers `unauthenticated`.
+- Each answer is visible to every operation, and to `customer.key`, as `$.session.<id>` (`{status, headers,
+  body}`). A session step may read `$.vars`, `$.client` and earlier session steps; it has no `$.input` and no
+  `output`.
+- A failed session step fails sign-in: the client reports the mapped error (normally `unauthenticated` or
+  `forbidden`) and runs no operation.
+- The answers are kept only for the life of the credential, in the same place as other per-customer data (section
+  15.3), and are never written to a manual, a log of calls, or a package folder.
+
+### 14.16 Native errors
+
+A native API's error statuses rarely match LXCP's codes one to one: one tool's 409 means "stale", another's means
+"wrong status", a third's 400 means "locked". A step says what its native errors mean in `expect.errors`, a list of
+rows tried in order:
+
+```json
+"expect": {
+  "status": [200],
+  "errors": [
+    { "status": 409, "when": { "$.response.body.error": "outdated" }, "code": "stale",
+      "stale": { "items": "$.response.body.outdated[*]", "unit": { "template": "{$.item.row}" } } },
+    { "status": 409, "code": "wrong_status" },
+    { "status": [400, 423], "when": { "$.response.body.reason": "locked" }, "code": "invalid" }
+  ]
+}
+```
+
+| Member | Rule |
+|---|---|
+| `status` | REQUIRED. A native HTTP status, or a list. MUST NOT be a status `expect.status` calls success. |
+| `when` | OPTIONAL condition on the answer (`$.response`), for example a native error code in the body. |
+| `code` | REQUIRED. An LXCP error code (section 16.3) or a prefixed extension code. `stale` only on a step of a delivery operation. |
+| `retryable` | OPTIONAL. Overrides the code's usual value. |
+| `stale` | OPTIONAL, with `code: stale` only. Where the answer lists the stale entries: `items` (a query; each match is bound to `$.item`), `unit`, and optionally `segment` (absent: every segment of that unit). |
+
+The first row whose `status` matches and whose `when` holds gives the error; when none matches, the default
+mapping of section 14.13 applies. On `stale`, the client treats the write as not applied (unless
+`enforcement.allOrNothing` is `client` or `none`, in which case it re-reads every delivered unit to learn what
+landed), re-reads the listed units (or, without `stale`, every delivered unit), and reports `stale` to its caller
+with the current revisions it computed, as a native server would (section 10.1 rule 5). A manual MUST NOT leave the
+meaning of a status to its notes: a client does not read notes.
 
 ## 15. Client-side rules: trusted, not enforced
 
@@ -1073,7 +1221,9 @@ honest, and only for writes made through that client. Another client, the tool's
 working in parallel is not bound by them.
 
 A manual says in `enforcement` which duties fall to the client, which the tool keeps on its own, and which nobody
-can keep.
+can keep. A duty the tool keeps on its own (`tool`) binds every client and the tool's own interface, not only this
+client; when a live run proved it (`verification.proven`, section 14.12) it is as strong for that duty as a
+native server. The client still keeps every duty marked `tool` that is not proven.
 
 ### 15.2 Stale writes: re-read before writing
 
@@ -1088,8 +1238,20 @@ values with their `expectedRevision`, and uploads right after editing.
 What is weaker: there is a window between the re-read and the write in which another change can land and be
 overwritten. Writes through most native APIs apply one segment at a time, so all or nothing is not guaranteed:
 when a write fails part way, the client MUST stop, MUST NOT retry the remaining entries blindly, and MUST report
-which entries were written (with receipts) and which were not. When the tool offers a native precondition (an
-expected value, a version or an ETag), the manual uses it and sets `staleCheck: "native_precondition"`.
+which entries were written (with receipts) and which were not.
+
+**Native preconditions.** When the tool offers a precondition (an expected value, a version or an ETag), the
+manual uses it and sets `staleCheck` to `{"method": "native_precondition", "covers": [...]}`, naming the segment
+members the tool compares. The tool then closes the window for those members. For the members it does not cover:
+
+- the client MUST still re-read right before the write and compare revisions, as above, unless `covers` lists
+  all six members;
+- a change to an uncovered member that lands between the re-read and the write (for example a lock, or a status
+  change with the same target) is not caught by anyone. The client MUST tell the person which members are not
+  covered, once per credential before its first write through the manual, and SHOULD say so in the summary of
+  every delivery it reports.
+
+The tool's refusal reaches the client through `expect.errors` with code `stale` (section 14.16).
 
 ### 15.3 One credential never mixes customers
 
@@ -1099,8 +1261,10 @@ client MUST:
 1. Bind every credential it holds to exactly one customer when the person adds it, and keep the binding with the
    credential. When `customer.credentialSpansCustomers` is true, the person also says which values of the
    manual's `customer.key` belong to that customer (for example which projects).
-2. Evaluate `customer.key` on every work item it reads, and drop every item whose key is not bound to the
-   credential's customer. A dropped item is treated as not found.
+2. Evaluate `customer.key` on every work item it reads, in the context of the output that produced it (section
+   14.7), and drop every item whose key is not bound to the credential's customer. A dropped item is treated as
+   not found. A key read from `$.session` checks the credential, not each work item; it is acceptable only when
+   the tool pins the credential to one customer (`credentialSpansCustomers` false).
 3. Keep each customer's content in a separate context (section 13.3), including separate model conversations,
    caches, receipt logs and package folders.
 
@@ -1114,6 +1278,11 @@ The client MUST refuse, before any call, a commit that accepts or approves a pro
 credential, or another agent acting for the same person in the same session proposed. To know who proposed what,
 it reads its own receipt log (section 15.5) and any author fields the tool reports.
 
+When the tool gives no `actor` for a proposal (section 10.2), only the receipt log can show that the client made
+it. A client acting as an agent MUST refuse such a proposal when its receipt log shows the client made it, and
+otherwise MUST ask the person before accepting it, since another agent of the same person, or this client before
+its log was lost, may have made it. `label` and other text the tool shows about the proposer do not count.
+
 What is weaker: the tool will accept such an approval from any other client, and from the same client if its
 receipt log was lost. A tool that records no author on proposals cannot help the client tell them apart.
 
@@ -1124,7 +1293,13 @@ For every proposed or committed change, the client MUST write a receipt (schema 
 customer. Every receipt carries `declaredBy: "client"`; `actor` and `credential` are what the client was
 configured with. The client SHOULD also put the receipt where it travels with the content when the tool allows
 it: in a returned bilingual file (`fileRoundTrip.edit.provenance`), or in a field the tool keeps (for example a
-provider or origin field on a translation).
+provider or origin field on a translation, or a comment or rationale on a suggestion).
+
+To make that possible, the client makes each entry's receipt id before the write, as `$.input.segments[*].receipt`
+(section 14.6), and a manual MAY send it, with `$.client.session` and `$.client.name`, in such a field. The client
+MUST write its receipt under the same id. After a lost answer it re-sends the same receipt id for the same entry,
+so a re-read that shows the id tells the client the write landed. A receipt id is opaque and unguessable (for
+example a random UUID) and carries no personal data.
 
 What is weaker: nothing in a client receipt is verified, the tool may store none of it, and a reviewer working in
 the tool does not see it unless it travelled inside the content.
@@ -1147,7 +1322,9 @@ running.
 
 - **Hosts.** The client MUST NOT send a credential to a host the manual does not list in `hosts`, and MUST check
   every URL after filling its template. Before first use it shows the person the publisher and the hosts
-  (section 3.2).
+  (section 3.2). Plain `http://` is allowed only to a loopback host (section 14.5).
+- **Client facts.** `$.client` holds only the client's name, version and working-session id. A client MUST NOT put
+  a credential, a person's name or any other customer's data there.
 - **Pinning.** The client SHOULD keep the hash of the manual the person confirmed and ask again when a new version
   adds a host or a sign-in method.
 - **Idempotency.** Native APIs rarely support idempotency keys. After a timeout or a network error during a write,
@@ -1175,7 +1352,10 @@ running.
 | Events | A feed with cursors and retention, optional signed webhooks. | Polling and comparing; intermediate changes and offline periods are lost. |
 | External-content marking | The server lists `externalContent`. | All free text is treated as external (no loss of safety, less precision). |
 
-These differences are why the "LXCP compatible" mark is reserved for native level 3 (section 19).
+The right column is the default. Where the manual sets a duty to `tool` and the live run proved it
+(`verification.proven`), that row is enforced by the tool for every client, and the M level result says so
+(section 19). A precondition proves only the members in its `covers`. The other rows stay trusted, which is why
+the "LXCP compatible" mark is reserved for native level 3 (section 19).
 
 ---
 
@@ -1184,8 +1364,9 @@ These differences are why the "LXCP compatible" mark is reserved for native leve
 ## 16. The native HTTP binding
 
 A tool MAY implement the LXCP HTTP binding itself to get server-enforced rules (section 13), the event feed and
-webhooks, receipts it records, open links, and the "LXCP compatible" level. It is the 0.1 binding unchanged. The
-OpenAPI description is `openapi/lxcp-0.2.openapi.yaml` and the core workflow is `openapi/lxcp-0.2.arazzo.yaml`.
+webhooks, receipts it records, open links, and the "LXCP compatible" level. It is the 0.1 binding, with the
+data model additions of 0.2 and 0.3 (section 23). The
+OpenAPI description is `openapi/lxcp-0.3.openapi.yaml` and the core workflow is `openapi/lxcp-0.3.arazzo.yaml`.
 
 ### 16.1 Discovery card
 
@@ -1199,7 +1380,7 @@ the user knows, and names the binding's base URL in `api`. When the request's `A
 
 | Member | Meaning |
 |---|---|
-| `versions` | Protocol versions the server speaks, newest first, for example `["0.2"]`. |
+| `versions` | Protocol versions the server speaks, newest first, for example `["0.3"]`. |
 | `level` | The highest native conformance level (1 to 3) the server claims; 0 for a package-folder-only server. |
 | `server` | `name`, optional `software` {`name`, `version`} and `contact`. |
 | `api` | Base URL of the HTTP binding. All HTTP paths in this spec are relative to it. |
@@ -1321,23 +1502,23 @@ patterns. It is not defined yet and MUST NOT be used until it is.
 - The protocol version is `major.minor`. 0.x versions may change anything between minors. From 1.0, minor
   versions only add optional members, optional operations, new error codes and new event types; anything else
   is a new major version.
-- A client MAY send `lxcp-version: 0.2` on any request to a native server. A server MUST answer in that version or
+- A client MAY send `lxcp-version: 0.3` on any request to a native server. A server MUST answer in that version or
   with `400 unsupported_version`. Without the header the server answers in the newest version it lists. Every
   answer carries `lxcp-version`.
 - A native server that drops a version SHOULD keep serving it for at least six months after adding its successor,
   and SHOULD send a `Deprecation` header (RFC 9745) on answers in a deprecated version.
 - A manual names the LXCP version it is written for in `lxcpManual`, and its own version in `manualVersion`. A
   client that does not support the manual's LXCP version MUST NOT use it.
-- The version is also in the schema `$id` (`/schema/0.2/`).
+- The version is also in the schema `$id` (`/schema/0.3/`).
 
 ## 19. Conformance levels
 
 | Level | Name | What is checked | Mark |
 |---|---|---|---|
-| 0 | Package folder | A producer, worker or importer handles the folder format of `bindings/package-folder.md` with valid manifests and hashes. | "implements LXCP 0.2 level 0" |
-| M | Manual | The tool's manual validates against `schema/manual.json` and passes the consistency checks of `tools/check.py`, and a reference client completed the core workflow against a live install: sign in, list work, pull a package, deliver (per segment or by file) and, where mapped, accept and submit, with the run published as a report. A manual that validates but was never run is "M (docs only)". | "works with LXCP 0.2 (manual)" |
-| N1 | Native read | The card (16.1), at least one sign-in method (4), whoami, the work list and work item (6.1), the package (7), errors (16.3), customer isolation (4.5), open links (16.4). | "implements LXCP 0.2 native level 1" |
-| N2 | Native write | N1, plus accept and decline (6.2, 6.3), at least one delivery form (10.1 or 10.3) with stale refusal and idempotency, submit (9), the three required events and the polling feed (11). | "implements LXCP 0.2 native level 2" |
+| 0 | Package folder | A producer, worker or importer handles the folder format of `bindings/package-folder.md` with valid manifests and hashes. | "implements LXCP 0.3 level 0" |
+| M | Manual | The tool's manual validates against `schema/manual.json` and passes the consistency checks of `tools/check.py`, and a reference client completed the core workflow against a live install: sign in, list work, pull a package, deliver (per segment or by file) and, where mapped, accept and submit, with the run published as a report. A manual that validates but was never run is "M (docs only)". The result lists the duties the run proved the tool enforces on its own (`verification.proven`). | "works with LXCP 0.3 (manual)", with "tool-enforced: <duties>" when any are proven |
+| N1 | Native read | The card (16.1), at least one sign-in method (4), whoami, the work list and work item (6.1), the package (7), errors (16.3), customer isolation (4.5), open links (16.4). | "implements LXCP 0.3 native level 1" |
+| N2 | Native write | N1, plus accept and decline (6.2, 6.3), at least one delivery form (10.1 or 10.3) with stale refusal and idempotency, submit (9), the three required events and the polling feed (11). | "implements LXCP 0.3 native level 2" |
 | N3 | Native verified | N2, plus receipts for every change (12) and all safety rules (13), shown by passing the public conformance suite. | **"LXCP compatible"** |
 
 Clients have their own levels:
@@ -1350,11 +1531,17 @@ Clients have their own levels:
 
 The checklists in `conformance/README.md` are the normative test list for each level. "LXCP compatible" may be
 claimed only for native level 3, and only after passing the public suite, because only a native server enforces
-the rules; a manual-level tool may say it "works with LXCP".
+the rules; a manual-level tool may say it "works with LXCP". A manual-level tool whose run proved some duties
+enforced by the tool (for example "works with LXCP 0.3 (manual; tool-enforced: staleWrites, customerIsolation)")
+still does not earn "LXCP compatible": receipts, events and the other rules of section 13 stay with the client.
 
 ## 20. Security considerations
 
-- **Transport.** All HTTP calls MUST use TLS 1.2 or newer. The card, manuals and open links are HTTPS only.
+- **Transport.** All HTTP calls MUST use TLS 1.2 or newer. The card, manuals and open links are HTTPS only. The one
+  exception is a manual's calls to a tool on the person's own machine, which MAY use plain HTTP to a loopback host
+  (`127.0.0.1`, `[::1]`, or `localhost` resolving to a loopback address, section 14.5); traffic that never leaves
+  the machine gains little from TLS, and requiring it pushed local installs to self-signed certificates that
+  clients then had to be told to trust. A credential is never sent over plain HTTP to any other host.
 - **Bearer credentials.** Anyone holding a credential can use it. Native servers SHOULD offer expiry and revocation
   for every method, SHOULD show credentials once at creation, SHOULD store only hashes, and MUST NOT log them.
   Clients MUST store credentials in the operating system's credential store or an equivalent, never in project
@@ -1374,7 +1561,8 @@ the rules; a manual-level tool may say it "works with LXCP".
   SHOULD warn when the person did not start a sign-in themselves.
 - **Prompt injection.** Package text, comments, file names, error details and manual notes can contain text written
   to steer an agent. Rule 13.1 is the defence. Native servers SHOULD keep instructions (`context.style`) separate
-  from client comments so that clients can weigh them differently.
+  from client comments so that clients can weigh them differently. The output checks of rule 13.1 (no target
+  identical to its source, no untranslated instruction) catch one visible symptom of a steered model.
 - **Self review.** Rule 13.2 prevents an agent from laundering its own text into approved text. Native servers
   SHOULD also show reviewers the receipt (origin and actor) of each proposal. In manual mode the rule is trusted
   (section 15.4).
@@ -1405,6 +1593,9 @@ the rules; a manual-level tool may say it "works with LXCP".
   SHOULD respect a customer's "no AI" instruction when the tool states one (an instruction in `context.style`,
   or an extension until a core flag exists; see `OPEN-QUESTIONS.md`).
 - Personal data in comments and author names is external content and subject to the same handling.
+- What a manual sends into a tool's own fields (a receipt id, the client's name, a working-session id, section
+  15.5) is visible to that tool's users. Receipt ids are random; a working-session id SHOULD be random too and never
+  derived from a person's name or account.
 - Retention: native servers SHOULD state how long events, receipts and idempotency records are kept; manual
   clients SHOULD state how long they keep receipt logs and cached packages.
 
@@ -1421,6 +1612,40 @@ Informative: UTCP (Universal Tool Calling Protocol) 1.0; OpenAPI 3.1; Arazzo 1.0
 Standard Webhooks; ITS 2.0; IETF draft "The Idempotency-Key HTTP Header Field".
 
 ## 23. Changelog
+
+0.3 (2026-12-20), "manual tested": fixes from the first live run of a reference client against a tool through a
+`tested` manual.
+
+- Manual: a `session` block of steps run once after sign-in, read by every operation and by `customer.key` as
+  `$.session.<id>` (section 14.15). `setVars` is removed; it made one operation depend on another having run.
+- Manual: `customer.key` is evaluated in the context of the output that produced each work item, with `$.item`,
+  `$.expand`, `$.session` and `$.vars` (sections 14.7, 15.3).
+- Manual: per-step `expect.errors` maps native statuses (optionally narrowed by a condition on the answer) to LXCP
+  error codes, with an optional list of stale entries (section 14.16). A status's meaning no longer lives in notes;
+  the default mapping gained 400, 413 and 422.
+- Manual: `concat` (one list from several) and an output `context` member, so that a `getPackage` output can build
+  `context.terms` and other context lists, deduplicated by id (sections 14.6, 14.7). Context MAY now arrive on
+  later pages with only new entries (section 7.1); this also applies to native servers.
+- Manual: `staleCheck` is an object; `native_precondition` lists what the tool compares in `covers`, and the client
+  keeps its own re-read for the rest and tells the person what is not covered (sections 14.4, 15.2).
+- Manual: a `$.client` root (`name`, `version`, `session`), and a receipt id per delivery entry made before the
+  write (`$.input.segments[*].receipt`), so a manual can send provenance into a field the tool keeps (sections 14.6,
+  15.5).
+- Manual: a template with a null part is null (section 14.6). `expand` binds `$.expand`, not `$.each`; `$.each`
+  is the innermost `forEach` match, and `$.loop.operation` and `$.loop.step` name the outer ones.
+- Manual: variables are typed (`string`, `integer`, `list`); expressions read `$.vars.NAME`, call templates write
+  `${NAME}`, and secrets are only `${NAME}` in headers, auth or a step input, never in a URL (section 14.6).
+- Manual: plain `http://` is allowed for loopback hosts only (sections 14.5, 20); `hosts` may name `[::1]`.
+- Manual: `verification.proven` records the `tool` duties a live run proved; the M level result shows them
+  (sections 14.12, 15.8, 19).
+- Data model: a proposal's `actor` and `at` are optional, with a new `label` for the name a tool shows (section
+  10.2); an agent refuses a proposal with no actor that its receipt log shows as its own and asks the person about
+  any other (section 15.4). Terms gain `doNotTranslate`; `tb` matches gain `doNotTranslate` and `forbidden` (section 7.4).
+- Safety: rule 13.1 gains output checks: no target identical to its source unless the source does not change in
+  translation, one retry, then a flag for a person; untranslated instructions are flagged.
+- New example manual `examples/manuals/review-desk.lxcp-manual.json` shows every new construct; `tools/check.py`
+  checks them; conformance gains MV-15 to MV-22, MR-12, MR-13 and CM-18 to CM-25.
+- The 0.2 text is kept only in the repository's history.
 
 0.2 (2026-12-20), "manual first":
 

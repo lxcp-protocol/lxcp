@@ -5,7 +5,8 @@
 Everything undecided, each with a recommended answer. Items marked **(draft decision)** are already written into
 the spec that way and can be reversed cheaply now; the rest are left out. Questions 1 to 35 were raised with 0.1;
 where they said "0.2" for a later addition, that now reads "0.3", since 0.2 was spent on the manual-first change.
-Questions 36 onward are new in 0.2.
+Questions 36 onward are new in 0.2. Questions 52 onward are new in 0.3, which folded in what the first live run of a
+reference manual client against a tool showed; questions that 0.3 settled say so.
 
 ## Name and identity
 
@@ -60,7 +61,9 @@ Questions 36 onward are new in 0.2.
     two implementations confirm it is cheap.
 
 14. **Sessions as a header only** (`lxcp-session`, recorded in receipts), with no session object. Recommendation:
-    keep for 0.1. A session object (open, close, summary) belongs with the reserved `lxcp-memory` extension.
+    keep for 0.1. A session object (open, close, summary) belongs with the reserved `lxcp-memory` extension. Since
+    0.3 a manual can pass the same id into a native call as `$.client.session`; that is still only an id. (Not to be
+    confused with a manual's `session` block, which is the sign-in-time reads of spec 14.15.)
 
 15. **Storing an unsupported status:** the server stores the nearest lower value and reports it. Recommendation:
     keep; refusing would make clients special-case every server.
@@ -140,6 +143,10 @@ from it.
     Recommendation: keep the small set and no code. When a tool needs more, mark the operation unsupported or
     explain in `notes`; add a construct only when three independent manuals need it, each with a check in
     `tools/check.py`. Embedded code would turn a manual into a program a client must sandbox.
+    0.3 note: `concat` was added on the evidence of one live run, below the three-manual bar, because without it a
+    manual could not put two native lists into the one `matches` list clients read; every other 0.3 change defines
+    behaviour that was undefined (null template parts, `$.each` shadowing, the customer key's context) rather than
+    adding power. Keep the bar for anything else.
 
 37. **Trust in third-party manuals.** A manual decides where the credential goes, so a registry manual is a trust
     decision. Options: hosts allowlist only; hosts plus the person's confirmation; signed manuals. Recommendation:
@@ -166,7 +173,9 @@ from it.
 41. **Revisions synthesized by the client.** Most tools have no segment revision, so manuals use a `hash` over the
     segment's values. Two manuals for one tool could hash different fields and disagree. Recommendation: keep
     revisions opaque and per manual (a client never compares revisions across manuals), and recommend hashing
-    source, target, every status field and the tool's modification time when it has one.
+    source, target, every status field and the tool's modification time when it has one. Since 0.3 a native
+    precondition says what it compares (`staleCheck.covers`); the revision hash should cover at least those members,
+    so that the client's re-read catches the rest.
 
 42. **Synthesized events.** Polling can produce `work.offered` and `work.status_changed`, and `source.changed` only on
     a re-read. Open: whether a manual client must poll packages to find source changes. Recommendation: no; a client
@@ -185,16 +194,20 @@ from it.
 45. **Customer binding when a credential spans customers.** The client binds by the manual's `customer.key`, often a
     project id, because tools rarely expose a customer on work items. Recommendation: keep; require the person to
     confirm the binding when the credential is added, and have the client warn when a new work item's key is not
-    bound to any customer (instead of silently dropping it), so the person can bind or ignore it.
+    bound to any customer (instead of silently dropping it), so the person can bind or ignore it. 0.3 settled where
+    the key is evaluated (in the producing output's context, with `$.session` for credential-level facts); a key read
+    only from the session checks the credential, not each item, and is allowed only when the tool pins the
+    credential to one customer.
 
 46. **Card or manual at `/.well-known/lxcp`.** 0.2 lets the location serve either, told apart by `lxcpManual`.
     Alternative: two paths (`/.well-known/lxcp` for the card, `/.well-known/lxcp-manual` for the manual).
     Recommendation: one path, since one host is either native or not; a native host names its identity manual from
     the card. Register only `/.well-known/lxcp` with IANA.
 
-47. **The "works with LXCP" mark for manuals.** Recommendation: allow "works with LXCP 0.2 (manual)" for a tool
-    whose manual has a passing MR run report, and "LXCP compatible" only for native level 3, because only a native
-    server enforces the rules. Say so in the trademark policy (question 32).
+47. **The "works with LXCP" mark for manuals (draft decision in 0.3).** "works with LXCP 0.3 (manual)" for a tool
+    whose manual has a passing MR run report, with "tool-enforced: <duties>" for each duty MR-12 proved
+    (`verification.proven`); "LXCP compatible" only for native level 3, because receipts, events and the other rules
+    stay with the client even when the tool enforces some duties. Say so in the trademark policy (question 32).
 
 48. **Who runs the live test for a manual.** A live run (MR tests) needs an account on the tool, which the spec
     project may not have. Recommendation: the publisher runs it and publishes the report; a registry shows "docs
@@ -213,6 +226,59 @@ from it.
     also ship a generated `tools[]` list inside each LXCP manual so that a UTCP client needs no converter.
     Recommendation: no for 0.2 (it doubles the document and can drift); publish a small converter script with the
     reference client and revisit if UTCP clients adopt the profile.
+
+## From the first live run (new in 0.3)
+
+52. **`setVars` removed, session block added (draft decision).** 0.2 let one operation save values for later ones,
+    so `listWork` worked only after `whoami` had run. 0.3 replaces it with a `session` block run after sign-in.
+    Open: whether the block needs a refresh interval for values that change during a credential's life.
+    Recommendation: no; the block re-runs after a new sign-in, a token exchange and any `unauthenticated` answer.
+    Add `refreshAfterSeconds` only when a manual shows a value that goes stale on its own.
+
+53. **Context on later pages.** 0.3 lets `context` arrive on later pages with only new entries, so that terms a tool
+    reports per string reach `context.terms`. This touches native servers too (a receiver must merge). Recommendation:
+    keep, with native servers still SHOULD sending the whole context on the first page; revisit if a client
+    implementer finds merging hard.
+
+54. **Output checks on drafts (rule 13.1).** 0.3 adds a SHOULD: no target identical to its source unless the source
+    does not change in translation; one retry, then a flag. Open: whether it should be MUST, and how a client
+    recognizes an untranslated instruction. Recommendation: keep SHOULD and leave detection to the client; make the
+    identical-target part MUST once two clients implement it without false alarms on names, codes and short UI
+    strings.
+
+55. **Reporting the residual race of a partial precondition.** A tool that compares only the target lets a lock or
+    status change slip between re-read and write. 0.3 makes the client tell the person. Recommendation: add an
+    optional `notCovered` list to `schema/delivery-response.json` in 0.4, so the warning travels with each delivery
+    answer instead of only in the client's own interface.
+
+56. **Proposal decisions through a manual.** A manual can synthesize only work list events; a tool's change feed of
+    proposal decisions may sit outside what the credential reaches. Recommendation: in 0.4 allow
+    `pollOperation: getPackage` with `synthesizes: ["segments.changed"]` (proposal status and target changes found by
+    re-reading), with a minimum interval of 5 minutes, since it is expensive; until then a client learns decisions on
+    its next package read.
+
+57. **Proposals with no author (draft decision).** 0.3 makes `actor` and `at` optional on proposals and adds a free
+    `label`. Alternative considered: `actor.kind: "unknown"`. Recommendation: keep absence, because an `unknown` actor
+    kind would also become possible in scopes and receipts, where an actor must be known; never let `label` count as
+    evidence for rule 13.2.
+
+58. **Plain HTTP beyond loopback (draft decision: no).** 0.3 allows `http://` for `127.0.0.1`, `[::1]` and
+    `localhost` only. Requests to also allow `*.localhost`, `*.test` or private network addresses should be refused:
+    traffic that leaves the machine needs TLS, and a self-signed certificate on a LAN host is the operator's choice.
+
+59. **Header names built from inputs.** Inputs become headers of the same name (`header_fields`), and input names
+    cannot hold a hyphen, so a manual cannot send `$.client.name` in a header such as `X-Client-Name`.
+    Recommendation: in 0.4 let `header_fields` be an object (header name to input name), after checking how UTCP
+    names headers (question 29); until then a manual sends client facts in the body or a query parameter.
+
+60. **Units finer than the native string.** Some tools split a string into sentence rows and do not expose which
+    string or key a row came from, so an LXCP unit is a sentence and `unit.name` is empty. Recommendation: no core
+    change; a manual says so in `content.notes`. Consider an optional `unit.group` (the native string id) only if two
+    tools need it.
+
+61. **Typed variables (draft decision).** 0.3 types variables as `string`, `integer` or `list` of strings.
+    Recommendation: no objects or nested lists; a manual that needs structure in configuration is doing the client's
+    job.
 
 ## Governance
 

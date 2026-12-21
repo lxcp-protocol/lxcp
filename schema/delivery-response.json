@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.2/delivery-response.json",
+  "$id": "https://lxcp.org/schema/0.3/delivery-response.json",
   "title": "Delivery result",
   "description": "Answer to a segment delivery or a file delivery that was applied.",
   "$comment": "NAME: placeholder name 'lxcp', see common.json.",

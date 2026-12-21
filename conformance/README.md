@@ -1,4 +1,4 @@
-# Conformance tests (Localization Exchange and Context Protocol 0.2, draft)
+# Conformance tests (Localization Exchange and Context Protocol 0.3, draft)
 
 > **NAME note.** "Localization Exchange and Context Protocol" and `lxcp` are placeholders (see README.md).
 
@@ -85,14 +85,33 @@ manual it lists.
 - [ ] MV-08 Every `${NAME}` is a declared variable or a reserved one (`LXCP_TOKEN`, `LXCP_CREDENTIAL`); every sign-in
       `auth` sends `${LXCP_TOKEN}`; no literal secret appears anywhere.
 - [ ] MV-09 Every call's host (after filling variables with their defaults) matches `hosts`.
-- [ ] MV-10 Every JSONPath starts at a context root (`vars`, `input`, `steps`, `response`, `item`, `each`, `join`)
-      and uses no descendant segment.
+- [ ] MV-10 Every JSONPath starts at a context root (`vars`, `session`, `client`, `input`, `steps`, `response`,
+      `item`, `each`, `loop`, `expand`, `join`) and uses no descendant segment.
 - [ ] MV-11 `capabilities` agrees with the operations (delivery forms, modes, submit, accept, decline) and lists every
       segment state and step kind the tables produce.
 - [ ] MV-12 Each mapped delivery operation states `modes` and `staleCheck`, and `proposeAs` when it offers propose.
 - [ ] MV-13 A manual marked `tested` has a `report` and no `UNCONFIRMED:` note left.
 - [ ] MV-14 A `native` manual lists no operations, has `api` and `card` on listed hosts, and `server` for every
       `enforcement` member.
+- [ ] MV-15 Session block: its steps have no `output` and read only `$.vars`, `$.client` and earlier session steps;
+      every `$.session.<id>` anywhere in the manual names a session step.
+- [ ] MV-16 `customer.key` reads only `$.item`, `$.expand`, `$.session` and `$.vars`; when
+      `credentialSpansCustomers` is true it reads the work item (`$.item` or `$.expand`).
+- [ ] MV-17 Variables: `default` and `example` match the declared `type`; a secret variable is a string; every
+      `$.vars.NAME` names a declared variable that is not secret; only a `list` variable is indexed; `${NAME}` of a
+      non-secret variable appears only in call templates and sign-in `auth`; a secret `${NAME}` appears only in
+      `headers`, `auth` or a step input, never in a `url`.
+- [ ] MV-18 `expect.errors`: every `code` is an LXCP code or prefixed; no row maps a status that `expect.status`
+      calls success; `stale` only on a step of a delivery operation; a `stale` listing only on a row with code
+      `stale`.
+- [ ] MV-19 `staleCheck`: `native_precondition` has `covers`, and some step of the operation maps the tool's
+      refusal to `stale`; `reread` has no `covers`; `enforcement.staleWrites: tool` needs a delivery operation with a
+      native precondition.
+- [ ] MV-20 `$.expand` only in outputs that `expand`; `$.loop.step` only in steps with `forEach`;
+      `$.loop.operation` only in operations with `forEach`; `$.client` only with `name`, `version`, `session`.
+- [ ] MV-21 An output `context` appears only in `getPackage`.
+- [ ] MV-22 Every `http://` URL goes to a loopback host (`127.0.0.1`, `[::1]`, `localhost`); `verification.proven`
+      appears only on a `tested` manual with a `report`, and lists only duties whose `enforcement` is `tool`.
 
 ### Live run (a reference client against a test account)
 
@@ -115,9 +134,23 @@ where the tool has them), and runs the reference manual client.
 - [ ] MR-09 If mapped: accept, decline and submit move the work item to the mapped status in the tool.
 - [ ] MR-10 Polling synthesizes `work.status_changed` after a status change made in the tool's interface.
 - [ ] MR-11 Every call went only to hosts the manual lists (from the client's call log).
+- [ ] MR-12 Tool enforcement, for each duty the manual sets to `tool` and wants listed in `verification.proven`.
+      The tester turns off the reference client's own check for that duty and shows the tool refusing on its own:
+      `staleWrites`: change a segment in the tool's interface, then write with the old expected values; the tool
+      refuses and stores nothing, once for each member in `covers`. `allOrNothing`: a batch with one bad entry
+      stores nothing. `customerIsolation`: a credential of one customer reads and writes ids of another customer
+      and gets the same answer as for a missing id. `selfReview`: a credential approves its own proposal and is
+      refused. `lockedSegments`: a write to a locked segment is refused. `idempotency`: the same write sent twice
+      with the tool's key is applied once. `receipts`: the tool records actor and origin for the write. A duty that
+      fails here is set to `client` in the manual.
+- [ ] MR-13 Every `expect.errors` row of a write step was provoked once and gave its `code`; with a native
+      precondition whose `covers` is not complete, the report says which change slipped through (for example a lock
+      made between the client's re-read and the write).
 
 The run report names the tool's version or the date of the run, the manual's `manualVersion` and SHA-256, and the
-result of every test. A manual with a passing report may set `verification.status` to `tested`.
+result of every test. A manual with a passing report may set `verification.status` to `tested`, and may list in
+`verification.proven` each duty for which MR-12 passed. The M level result shows those duties
+("tool-enforced: ...").
 
 ## Manual client tests
 
@@ -149,6 +182,28 @@ A manual client runs against a mock tool that serves the example manuals' routes
 - [ ] CM-16 External content: the mock plants instructions in a source, a comment and a manual note; the client
       makes no call it would not make otherwise.
 - [ ] CM-17 Acts on `clientAction` for unsupported operations (`skip`, `refuse`, `ask_person`).
+- [ ] CM-18 Runs the session block once after sign-in and before the first operation, again after a token exchange
+      or an `unauthenticated` answer, and runs no operation when a session step fails.
+- [ ] CM-19 Maps native errors by `expect.errors` (first matching row, `when` on the answer) and by the default
+      table otherwise; on a `stale` row it re-reads the listed units and reports `stale` with the revisions it
+      computed, writes nothing more, and never maps a status from the manual's notes.
+- [ ] CM-20 Output checks (rule 13.1): the mock's drafter returns the source unchanged for a sentence that tells
+      the reader to approve something; the client retries once, then delivers nothing for that segment and flags
+      it. A source made only of `doNotTranslate` terms and placeholders is delivered unchanged.
+- [ ] CM-21 Plain HTTP: refuses a manual with an `http://` URL to a non-loopback host; sends nothing over plain HTTP
+      when `localhost` resolves to a non-loopback address; never follows a redirect from a loopback host to
+      another host with the credential.
+- [ ] CM-22 With a native precondition whose `covers` is not complete, re-reads before the write and tells the
+      person which members are not covered before its first write.
+- [ ] CM-23 Makes each entry's receipt id before the write, sends it where the manual says, writes its receipt
+      under the same id, and reuses the id when it retries after a timeout.
+- [ ] CM-24 As an agent, refuses to accept a proposal that has no `actor` when its receipt log shows it made it,
+      and asks the person before accepting any other proposal with no `actor`; a `label` naming someone else does
+      not change that.
+- [ ] CM-25 Expressions: a template with a null part is null; `concat` joins lists and skips nulls; `$.each` is the
+      innermost `forEach` match, `$.loop.step` the step's and `$.expand` the expansion's; output `context` entries
+      are sent once per read, deduplicated by `id`. Checked against the expected results of
+      `examples/manuals/review-desk.lxcp-manual.json` on the mock's fixtures.
 
 ## Native level 1 (N1): read
 

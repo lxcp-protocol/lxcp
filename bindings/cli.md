@@ -1,4 +1,4 @@
-# Command-line binding (Localization Exchange and Context Protocol 0.2, draft)
+# Command-line binding (Localization Exchange and Context Protocol 0.3, draft)
 
 > **NAME note.** "Localization Exchange and Context Protocol" and `lxcp` are placeholders. The command is `lxcp`; environment
 > variables start with `LXCP_` (see README.md).

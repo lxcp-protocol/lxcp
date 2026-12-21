@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.2/tm-match.json",
+  "$id": "https://lxcp.org/schema/0.3/tm-match.json",
   "title": "Translation memory match (TMX-shaped)",
   "description": "A candidate translation for one segment. Fields follow TMX tu and tuv attributes and the XLIFF 2.2 Translation Candidates module.",
   "$comment": "NAME: placeholder name 'lxcp', see common.json.",
@@ -19,6 +19,8 @@
       "enum": ["am", "mt", "icm", "idm", "tb", "tm", "other"]
     },
     "origin": { "type": "string", "maxLength": 300, "description": "TM, engine or system name." },
+    "doNotTranslate": { "type": "boolean", "default": false, "description": "type tb only: the source term stays as it is in the target." },
+    "forbidden": { "type": "boolean", "default": false, "description": "type tb only: target is a translation that must not be used (TBX deprecated)." },
     "created": { "$ref": "common.json#/$defs/dateTime" },
     "createdBy": { "type": "string", "maxLength": 200, "description": "TMX creationid." },
     "changed": { "$ref": "common.json#/$defs/dateTime" },

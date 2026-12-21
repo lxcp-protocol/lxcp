@@ -1,4 +1,4 @@
-# UTCP and the LXCP manual (Localization Exchange and Context Protocol 0.2, draft)
+# UTCP and the LXCP manual (Localization Exchange and Context Protocol 0.3, draft)
 
 > **NAME note.** "Localization Exchange and Context Protocol" and `lxcp` are placeholders (see README.md).
 
@@ -9,7 +9,7 @@ UNCONFIRMED against a published 1.0.x schema; check them before shipping a manua
 
 UTCP (Universal Tool Calling Protocol) describes a tool as a **manual**: a JSON document listing tools, each with
 input and output schemas and a **call template** that says how to call the tool over its own protocol. A UTCP
-client reads the manual and calls the tool's native API directly, with no wrapper server. LXCP 0.2 takes the same
+client reads the manual and calls the tool's native API directly, with no wrapper server. LXCP 0.3 takes the same
 approach (spec section 14).
 
 **An LXCP manual is a UTCP-compatible manual profile.** Every call in an LXCP manual is a UTCP HTTP call template,
@@ -83,7 +83,7 @@ Example (two tools):
           "limit": { "type": "integer" }
         }
       },
-      "outputs": { "$ref": "https://lxcp.org/schema/0.2/work-list.json" },
+      "outputs": { "$ref": "https://lxcp.org/schema/0.3/work-list.json" },
       "tool_call_template": {
         "call_template_type": "http",
         "http_method": "GET",
@@ -101,10 +101,10 @@ Example (two tools):
         "properties": {
           "workItemId": { "type": "string" },
           "idempotencyKey": { "type": "string" },
-          "body": { "$ref": "https://lxcp.org/schema/0.2/delivery-request.json" }
+          "body": { "$ref": "https://lxcp.org/schema/0.3/delivery-request.json" }
         }
       },
-      "outputs": { "$ref": "https://lxcp.org/schema/0.2/delivery-response.json" },
+      "outputs": { "$ref": "https://lxcp.org/schema/0.3/delivery-response.json" },
       "tool_call_template": {
         "call_template_type": "http",
         "http_method": "POST",
@@ -136,3 +136,6 @@ Check each against the published UTCP 1.0.x schema before the first public relea
 - The `auth` member names (`auth_type`, `api_key`, `var_name`, `location`) and whether a scheme word other than
   `Bearer` (for example a vendor's own word) is allowed inside `api_key`.
 - Whether `${NAME}` variables may appear in the host part of `url`.
+- Whether UTCP accepts plain `http://` URLs; LXCP 0.3 allows them for loopback hosts only (spec 14.5).
+- How a UTCP client would run an LXCP manual's `session` block: the converter of section 2 makes one tool per
+  session step, which the UTCP client must call first; `$.session` values are then filled by the model.

@@ -1,4 +1,4 @@
-# Examples (Localization Exchange and Context Protocol 0.2, draft)
+# Examples (Localization Exchange and Context Protocol 0.3, draft)
 
 > **NAME note.** "Localization Exchange and Context Protocol" and `lxcp` are placeholders (see README.md).
 
@@ -48,6 +48,7 @@ goes to a listed host).
 |---|---|
 | `crowdin.lxcp-manual.json` | A string-based tool: tasks are work items, strings are units, translations are added as candidates and approved, status derived from approvals, events by polling. |
 | `phrase-tms.lxcp-manual.json` | A file-based CAT server: job parts are work items, segments read through the API, delivery by a bilingual file round trip (download, edit, upload), a token exchange at sign-in. |
+| `review-desk.lxcp-manual.json` | A fictional self-hosted review tool on a loopback host that shows every construct new in 0.3: a session block, a list variable, `$.client` and receipt ids sent with the write, `expect.errors` mapping a 409 to `stale`, a native precondition with `covers`, `concat` for matches, output `context` for terms, `$.loop.step`, proposals without an actor, and `verification.proven`. |
 | `native.lxcp-manual.json` | The identity manual of a native server (`tms.example.com`). |
 
 The two vendor manuals use the vendors' names only to describe their public APIs. They were written from public

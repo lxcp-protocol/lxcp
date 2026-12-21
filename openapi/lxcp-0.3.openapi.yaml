@@ -3,10 +3,10 @@
 openapi: 3.1.0
 info:
   title: Localization Exchange and Context Protocol, HTTP binding
-  version: "0.2"
+  version: "0.3"
   summary: Sign in, find work, pull a work package, deliver, hear about changes, read provenance.
   description: |
-    HTTP binding of the Localization Exchange and Context Protocol 0.2 (draft). The normative text is spec/lxcp-0.2.md.
+    HTTP binding of the Localization Exchange and Context Protocol 0.3 (draft). The normative text is spec/lxcp-0.3.md.
     Every path is relative to the `api` base URL named in the server's discovery card, except the card itself,
     which is always at https://<host>/.well-known/lxcp. Every error answer is application/problem+json with the
     members code, retryable and (for forbidden) requiredScope.

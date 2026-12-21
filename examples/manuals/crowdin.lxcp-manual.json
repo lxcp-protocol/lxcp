@@ -1,6 +1,6 @@
 {
-  "lxcpManual": "0.2",
-  "manualVersion": "0.1.0",
+  "lxcpManual": "0.3",
+  "manualVersion": "0.2.0",
   "utcp_version": "1.0.1",
   "binding": "mapped",
   "tool": {
@@ -163,7 +163,6 @@
           "id": "user",
           "call": { "call_template_type": "http", "http_method": "GET", "url": "https://api.crowdin.com/api/v2/user" },
           "expect": { "status": [200] },
-          "setVars": { "userId": "$.response.body.data.id" },
           "output": {
             "items": "$.response.body.data",
             "map": {
@@ -331,7 +330,7 @@
       "summary": "Propose: add a translation (Crowdin keeps it as one more candidate). Commit on a translate step: add a translation. Commit on a review step: approve the delivered or the accepted translation.",
       "modes": ["propose", "commit"],
       "proposeAs": "proposal",
-      "staleCheck": "reread",
+      "staleCheck": { "method": "reread" },
       "forEach": "$.input.segments[*]",
       "steps": [
         {

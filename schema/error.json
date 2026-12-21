@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lxcp.org/schema/0.2/error.json",
+  "$id": "https://lxcp.org/schema/0.3/error.json",
   "title": "Error (RFC 9457 problem details with protocol members)",
   "description": "Every error answer. Clients branch on code, never on title or detail.",
   "$comment": "NAME: placeholder name 'lxcp', see common.json. Media type application/problem+json.",
@@ -12,19 +12,7 @@
     "status": { "type": "integer", "minimum": 400, "maximum": 599 },
     "detail": { "type": "string", "maxLength": 2000 },
     "instance": { "type": "string", "maxLength": 1000 },
-    "code": {
-      "type": "string",
-      "anyOf": [
-        {
-          "enum": [
-            "unauthenticated", "forbidden", "not_found", "invalid", "invalid_markup", "unsupported",
-            "unsupported_version", "wrong_status", "stale", "idempotency_conflict", "lease_expired",
-            "self_review", "incomplete", "too_large", "cursor_expired", "rate_limited", "unavailable", "internal"
-          ]
-        },
-        { "$ref": "common.json#/$defs/prefixedValue" }
-      ]
-    },
+    "code": { "$ref": "common.json#/$defs/errorCode" },
     "retryable": { "type": "boolean", "description": "True when the same request may succeed later without change (after Retry-After if given)." },
     "requiredScope": {
       "description": "With forbidden: what the credential would need.",

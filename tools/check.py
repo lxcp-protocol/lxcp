@@ -20,7 +20,10 @@ What it checks:
      consistent: every core operation is mapped or explicitly unsupported; the required ones are mapped;
      status tables map to valid LXCP values; every lookup, shared map, join, step reference, URL placeholder,
      ${VARIABLE} and JSONPath root resolves; every call goes to a declared host; the capabilities agree with
-     the operations.
+     the operations. Since 0.3 also: the session block ($.session), $.client, $.loop and $.expand references,
+     typed variables and where each variable form may appear, the customer key's context, expect.errors rows,
+     staleCheck covers, output context (getPackage only), plain http for loopback hosts only, and
+     verification.proven.
 """
 from __future__ import annotations
 
@@ -40,7 +43,7 @@ from referencing.jsonschema import DRAFT202012
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_DIR = ROOT / "schema"
-BASE = "https://lxcp.org/schema/0.2/"
+BASE = "https://lxcp.org/schema/0.3/"
 FAILS: list[str] = []
 
 
@@ -204,7 +207,7 @@ def resolve_pointer(doc, pointer: str):
 
 
 def check_openapi() -> set[str]:
-    path = ROOT / "openapi" / "lxcp-0.2.openapi.yaml"
+    path = ROOT / "openapi" / "lxcp-0.3.openapi.yaml"
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not str(doc.get("openapi", "")).startswith("3.1"):
         fail("openapi: version is not 3.1.x")
@@ -251,7 +254,7 @@ def check_openapi() -> set[str]:
 
 
 def check_arazzo(ops: set[str]) -> None:
-    path = ROOT / "openapi" / "lxcp-0.2.arazzo.yaml"
+    path = ROOT / "openapi" / "lxcp-0.3.arazzo.yaml"
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not str(doc.get("arazzo", "")).startswith("1.0"):
         fail("arazzo: version is not 1.0.x")
@@ -325,7 +328,13 @@ def check_xml() -> None:
 CORE_OPS = ["whoami", "listWork", "getWorkItem", "accept", "decline", "getPackage", "deliverSegments",
             "deliverFile", "submit", "events"]
 REQUIRED_MAPPED = ["listWork", "getPackage"]
-CONTEXT_ROOTS = {"vars", "input", "steps", "response", "item", "each", "join"}
+CONTEXT_ROOTS = {"vars", "session", "client", "input", "steps", "response", "item", "each", "loop", "expand", "join"}
+SESSION_ROOTS = {"vars", "client", "session"}
+CUSTOMER_KEY_ROOTS = {"item", "expand", "session", "vars"}
+CLIENT_MEMBERS = {"name", "version", "session"}
+LOOP_MEMBERS = {"operation", "step"}
+DELIVERY_OPS = {"deliverSegments", "deliverFile"}
+LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 RESERVED_VARS = {"LXCP_TOKEN", "LXCP_CREDENTIAL"}
 TABLE_FIELDS = {
     "workItemStatus": {"status", "outcome", "subState", "event", "hide"},
@@ -337,7 +346,21 @@ PLACEHOLDER = re.compile(r"(?<!\$)\{([A-Za-z][A-Za-z0-9_]*)\}")
 VARIABLE = re.compile(r"\$\{([A-Za-z0-9_]+)\}")
 TEMPLATE_PATH = re.compile(r"\{(\$[^{}]*)\}")
 STEP_REF = re.compile(r"\$\.steps\.([A-Za-z][A-Za-z0-9_]*)")
+SESSION_REF = re.compile(r"\$\.session\.([A-Za-z][A-Za-z0-9_]*)")
+VARS_REF = re.compile(r"\$\.vars\.([A-Za-z][A-Za-z0-9_]*)(\[)?")
+CLIENT_REF = re.compile(r"\$\.client(?:\.([A-Za-z][A-Za-z0-9_]*))?")
+LOOP_REF = re.compile(r"\$\.loop(?:\.([A-Za-z][A-Za-z0-9_]*))?")
+ROOT_REF = re.compile(r"\$\.([A-Za-z_]+)")
+EXPAND_REF = re.compile(r"\$\.expand\b")
+TEXT_MEMBERS = {"notes", "description", "howToObtain", "label", "reason", "summary"}
 JOIN_REF = re.compile(r"\$\.join\.([A-Za-z][A-Za-z0-9_]*)")
+
+
+def var_text(value) -> str:
+    """A variable value in ${NAME} text form: lists joined with commas, integers in decimal."""
+    if isinstance(value, list):
+        return ",".join(str(x) for x in value)
+    return str(value)
 
 
 def is_unsupported(op) -> bool:
@@ -383,7 +406,7 @@ def jsonpath_ok(expr: str) -> str | None:
 
 def host_matches(host: str, patterns: list[str]) -> bool:
     for pat in patterns:
-        pat_host = pat.split(":")[0].lower()
+        pat_host = "::1" if pat.startswith("[::1]") else pat.split(":")[0].lower()
         if pat_host.startswith("*."):
             if host.endswith(pat_host[1:]) and host != pat_host[2:]:
                 return True
@@ -394,6 +417,8 @@ def host_matches(host: str, patterns: list[str]) -> bool:
 
 def all_steps(manual: dict):
     """Yield (group name, step) for every step in the manual. The group bounds $.steps references."""
+    for s in (manual.get("session") or {}).get("steps", []):
+        yield "session", s
     for i, entry in enumerate(manual.get("signIn", [])):
         for s in (entry.get("tokenExchange") or {}).get("steps", []):
             yield f"signIn/{i}", s
@@ -418,11 +443,53 @@ def check_manual(path: Path, manual: dict) -> int:
     ops = manual.get("operations") or {}
     caps = manual.get("capabilities") or {}
 
-    # Variables: every ${NAME} is declared or reserved.
+    # Variables: every ${NAME} is declared or reserved, and each form appears only where it may (spec 14.6).
+    def is_secret(name: str) -> bool:
+        return name in RESERVED_VARS or bool((variables.get(name) or {}).get("secret"))
+
+    for name, v in variables.items():
+        vtype = v.get("type", "string")
+        for key in ("default", "example"):
+            if key not in v:
+                continue
+            val = v[key]
+            ok = (isinstance(val, str) if vtype == "string" else
+                  isinstance(val, int) and not isinstance(val, bool) if vtype == "integer" else
+                  isinstance(val, list))
+            if not ok:
+                fail(f"{where}/variables/{name}: {key} is not a {vtype}")
+        if v.get("secret") and vtype != "string":
+            fail(f"{where}/variables/{name}: a secret variable must be a string")
     for p, s in walk_strings(manual):
+        parts = p.split("/")
+        text = any(x in TEXT_MEMBERS for x in parts)
         for var in VARIABLE.findall(s):
             if var not in variables and var not in RESERVED_VARS:
                 fail(f"{where}{p}: variable ${{{var}}} is not declared in variables")
+                continue
+            if text:
+                continue
+            in_call = "call" in parts or ("auth" in parts and parts[1] == "signIn")
+            if in_call and parts[-1] == "url" and is_secret(var):
+                fail(f"{where}{p}: secret ${{{var}}} in a URL; send it in a header or auth instead")
+            elif not in_call and not is_secret(var):
+                fail(f"{where}{p}: ${{{var}}} in an expression; read it as $.vars.{var}")
+            elif not in_call and "inputs" not in parts:
+                fail(f"{where}{p}: secret ${{{var}}} may appear only in a call template or a step input")
+        if not text:
+            for var, bracket in VARS_REF.findall(s):
+                if var not in variables:
+                    fail(f"{where}{p}: $.vars.{var} is not a declared variable")
+                elif is_secret(var):
+                    fail(f"{where}{p}: $.vars.{var} reads a secret; secrets are never in $.vars")
+                elif bracket and variables[var].get("type", "string") != "list":
+                    fail(f"{where}{p}: $.vars.{var} is indexed but is not a list variable")
+            for member in CLIENT_REF.findall(s):
+                if member and member not in CLIENT_MEMBERS:
+                    fail(f"{where}{p}: $.client.{member} is not a client member ({', '.join(sorted(CLIENT_MEMBERS))})")
+            for member in LOOP_REF.findall(s):
+                if member not in LOOP_MEMBERS:
+                    fail(f"{where}{p}: $.loop needs a member ({', '.join(sorted(LOOP_MEMBERS))})")
 
     # JSONPath roots and syntax, in plain expressions, condition keys and template parts.
     for p, s in walk_strings(manual):
@@ -530,12 +597,81 @@ def check_manual(path: Path, manual: dict) -> int:
                 fail(f"{where}/{group} step {s['id']}: {name} is used as body or header but is not an input")
             for name in inputs - used - named:
                 fail(f"{where}/{group} step {s['id']}: input {name} is never used by the call")
-            url = VARIABLE.sub(lambda m: (variables.get(m.group(1)) or {}).get("default", "x"), call["url"])
+            url = VARIABLE.sub(lambda m: var_text((variables.get(m.group(1)) or {}).get("default", "x")), call["url"])
             host = (urlsplit(url).hostname or "").lower()
             if not host_matches(host, hosts):
                 fail(f"{where}/{group} step {s['id']}: host {host} is not listed in hosts")
             if s.get("forEach") and not s["forEach"].endswith("]"):
                 fail(f"{where}/{group} step {s['id']}: forEach should select list elements (end with [*] or a filter)")
+            if urlsplit(url).scheme == "http" and host not in LOOPBACK:
+                fail(f"{where}/{group} step {s['id']}: plain http is allowed only for a loopback host, not {host}")
+            if not s.get("forEach") and any("$.loop.step" in x for _, x in walk_strings({k: v for k, v in s.items() if k != "notes"})):
+                fail(f"{where}/{group} step {s['id']}: uses $.loop.step but has no forEach")
+            exp = s.get("expect") or {}
+            ok_status = set(exp.get("status") or [])
+            op_name = group.split("/")[1] if group.startswith("operations/") else None
+            for j, row in enumerate(exp.get("errors") or []):
+                st = row["status"] if isinstance(row["status"], list) else [row["status"]]
+                for code in sorted(set(st) & ok_status):
+                    fail(f"{where}/{group} step {s['id']}: expect.errors row {j} maps {code}, which expect.status calls success")
+                if row["code"] == "stale" and op_name not in DELIVERY_OPS:
+                    fail(f"{where}/{group} step {s['id']}: only a delivery step can map an error to stale")
+                if "stale" in row and row["code"] != "stale":
+                    fail(f"{where}/{group} step {s['id']}: expect.errors row {j} lists stale entries but its code is {row['code']}")
+
+    # The session block: no outputs, only earlier session steps, only session roots (spec 14.15).
+    session = manual.get("session") or {}
+    session_ids: list[str] = []
+    for s in session.get("steps", []):
+        if "output" in s:
+            fail(f"{where}/session step {s['id']}: session steps have no output")
+        for p, x in walk_strings({k: v for k, v in s.items() if k != "notes"}):
+            for root in ROOT_REF.findall(x):
+                if root not in SESSION_ROOTS and not x.startswith("${"):
+                    fail(f"{where}/session step {s['id']}{p}: $.{root} is not available in the session block")
+            for ref in SESSION_REF.findall(x):
+                if ref not in session_ids:
+                    fail(f"{where}/session step {s['id']}{p}: $.session.{ref} names no earlier session step")
+        session_ids.append(s["id"])
+    all_ids = [s["id"] for s in session.get("steps", [])]
+    for p, x in walk_strings({k: v for k, v in manual.items() if k != "session"}):
+        for ref in SESSION_REF.findall(x):
+            if ref not in all_ids:
+                fail(f"{where}{p}: $.session.{ref} names no step of the session block")
+
+    # The customer key: evaluated in an output's context (spec 14.7, 15.3).
+    cust = manual.get("customer") or {}
+    if "key" in cust:
+        roots = {r for _, x in walk_strings(cust["key"]) for r in ROOT_REF.findall(x)}
+        for r in sorted(roots - CUSTOMER_KEY_ROOTS):
+            fail(f"{where}/customer/key: $.{r} is not available to the customer key (allowed: {', '.join(sorted(CUSTOMER_KEY_ROOTS))})")
+        if cust.get("credentialSpansCustomers") and not roots & {"item", "expand"}:
+            fail(f"{where}/customer/key: a credential that spans customers needs a key read from the work item ($.item)")
+
+    # $.expand only inside an output that expands; $.loop.operation only in an operation with forEach.
+    for d in walk_dicts(manual):
+        if not ("map" in d or "mapRef" in d) or "call" in d:
+            continue
+        body = maps.get(d["mapRef"], {}) if isinstance(d.get("mapRef"), str) else d.get("map", {})
+        if any(EXPAND_REF.search(x) for _, x in walk_strings(body)) and "expand" not in d:
+            fail(f"{where}: an output uses $.expand but has no expand")
+    for name, op in ops.items():
+        if is_unsupported(op) or op.get("forEach"):
+            continue
+        if any("$.loop.operation" in x for _, x in walk_strings(op)):
+            fail(f"{where}/operations/{name}: uses $.loop.operation but the operation has no forEach")
+        for s in op.get("steps", []):
+            if "context" in (s.get("output") or {}) and name != "getPackage":
+                fail(f"{where}/operations/{name} step {s['id']}: output context is for getPackage only")
+
+    # Verification: proven duties are tool-enforced and come from a live run.
+    ver = manual.get("verification") or {}
+    if ver.get("proven"):
+        if ver.get("status") != "tested" or not ver.get("report"):
+            fail(f"{where}/verification: proven needs status tested and a report")
+        for duty in ver["proven"]:
+            if (manual.get("enforcement") or {}).get(duty) != "tool":
+                fail(f"{where}/verification: {duty} is listed as proven but its enforcement is not tool")
 
     if manual["binding"] == "native":
         for key in ("api", "card"):
@@ -570,6 +706,16 @@ def check_manual(path: Path, manual: dict) -> int:
                     fail(f"{where}: {name} must state {key}")
             if "propose" in op.get("modes", []) and "proposeAs" not in op:
                 fail(f"{where}: {name} offers propose but does not say proposeAs")
+            sc = op.get("staleCheck") or {}
+            if sc.get("method") == "native_precondition":
+                steps = list(op.get("steps", [])) + [x for part in ("download", "upload") for x in (op.get("fileRoundTrip") or {}).get(part, [])]
+                if not any(r["code"] == "stale" for x in steps for r in (x.get("expect") or {}).get("errors") or []):
+                    fail(f"{where}: {name} uses a native precondition but no step maps the tool's refusal to stale (expect.errors)")
+    enf = manual.get("enforcement") or {}
+    if enf.get("staleWrites") == "tool" and not any(
+            (ops.get(n) or {}).get("staleCheck", {}).get("method") == "native_precondition"
+            for n in DELIVERY_OPS if not is_unsupported(ops.get(n))):
+        fail(f"{where}: enforcement.staleWrites is tool but no delivery operation uses a native precondition")
     ev = ops.get("events")
     if ev and not is_unsupported(ev) and ev.get("via") == "poll":
         target = ev.get("pollOperation")

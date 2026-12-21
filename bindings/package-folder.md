@@ -1,4 +1,4 @@
-# Package folder binding: level 0 (Localization Exchange and Context Protocol 0.2, draft)
+# Package folder binding: level 0 (Localization Exchange and Context Protocol 0.3, draft)
 
 > **NAME note.** "Localization Exchange and Context Protocol" and `lxcp` are placeholders. The manifest file names
 > `lxcp-manifest.json` and `lxcp-result.json` change with a rename (see README.md).
@@ -32,7 +32,7 @@ JSON files are UTF-8 without a byte order mark. JSONL files have one JSON object
 
 | Member | Rule |
 |---|---|
-| `version` | Protocol version, `"0.2"`. |
+| `version` | Protocol version, `"0.3"`. |
 | `kind` | `"package"`. |
 | `id` | Package id, unique per producer. |
 | `created` | Time. |
@@ -98,5 +98,5 @@ total uncompressed size and the number of entries.
 - A level 0 server (a watched folder) can sit in front of a native level 2 server: it turns HTTP packages into folders
   and results back into deliveries, with no change to either side.
 - Events and open links do not exist at level 0.
-- Unchanged in 0.2 apart from the version string. A manual client can write this layout too (`lxcp pull` through a
+- Unchanged since 0.1 apart from the version string. A manual client can write this layout too (`lxcp pull` through a
   manual), so a desktop tool with no network can work on content from any tool that has a manual.
