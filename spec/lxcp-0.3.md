@@ -6,7 +6,8 @@
 > `/.well-known/lxcp`. A rename is a find-and-replace of the full name and of `lxcp` in any letter case
 > (`lxcp`, `LXCP`), plus the `lxcp.org` domain.
 
-Status: 0.3 draft, 2026-12-20. Not stable. Anything may change before 1.0. What changed since 0.2 is in section 23.
+Status: 0.3 draft, 2026-12-20, with the 0.3 revision of the same day. Not stable. Anything may change before 1.0.
+What changed since 0.2, and in the revision, is in section 23.
 
 Licence intent: specification text under CC BY 4.0; schemas, OpenAPI, Arazzo and code under Apache 2.0.
 
@@ -916,6 +917,31 @@ written into `url`. The input named by `body_field` becomes the body, serialized
 (`application/json`, `application/x-www-form-urlencoded`, or raw bytes for `application/octet-stream` and file
 types). Inputs named in `header_fields` become headers of the same name. Every input MUST be used by the call.
 
+**Input names and headers.** An input name matches `^[A-Za-z][A-Za-z0-9_]*(-[A-Za-z0-9_]+)*$` and has at most 64
+characters. A name that contains a hyphen is a **header input**: it MUST be listed in `header_fields`, and MUST NOT
+appear as a `{name}` placeholder or as `body_field`. This is how UTCP names headers (the header is named exactly
+like the input, `bindings/utcp.md` section 5), so a manual sends standard and vendor headers without a renaming
+map:
+
+```json
+"inputs": {
+  "doc": "$.input.workItem.ext.example.id",
+  "If-Match": "$.each.current.ext.example.etag",
+  "Idempotency-Key": "$.input.idempotencyKey",
+  "LXCP-Session": "$.client.session"
+},
+"call": { "call_template_type": "http", "http_method": "PUT", "url": "https://tms.example.com/api/rows/{doc}",
+          "header_fields": ["If-Match", "Idempotency-Key", "LXCP-Session"] }
+```
+
+Header names are compared without regard to case. Within one call, no two `header_fields` entries and no
+`header_fields` entry and `headers` key may name the same header, and neither may name the header the call's
+`auth` (or, when the call has none, any sign-in entry's `auth`) sends the credential in, nor `Host`,
+`Content-Length`, `Content-Type` (set by `content_type`), `Transfer-Encoding` or `Connection`. A header input's
+value is sent as text (section 14.6); a null value means the header is not sent, and an object or list is an error
+the client reports. A client MUST refuse, before sending, a header value that contains a carriage return, a line
+feed or a NUL character, since header values may carry external content.
+
 `url` MUST start with `https://`, with one exception: a tool running on the person's own machine MAY be reached
 with plain `http://` on a loopback host, exactly `127.0.0.1`, `[::1]` or `localhost`. A client sends a call to
 `localhost` over plain HTTP only when the name resolves to a loopback address, and never sends a credential over
@@ -990,12 +1016,19 @@ in `coalesce` (for example a second template without the missing part, or `{"con
 
 A **condition** is an object whose member names are queries and whose values are matchers. All members must hold.
 A matcher is a literal (equal to the value), or one of `{"in": [...]}`, `{"notIn": [...]}`,
-`{"exists": true|false}` (present and not null), `{"eqPath": "<query>"}`, `{"neqPath": "<query>"}`.
+`{"exists": true|false}` (present and not null), `{"eqPath": "<query>"}`, `{"neqPath": "<query>"}`,
+`{"contains": "<text>"}`. `contains` holds when the value is a string that contains the given text exactly (same
+code points, case-sensitive, no normalization); it never holds for a value that is not a string. It exists for
+tools that say what an error means only in message text (section 14.16). Message text can change with the tool's
+version or the person's language, so a manual SHOULD prefer a structured member when the tool has one and SHOULD
+say in the row's `notes` which tool versions and languages the text was checked against; when the text no longer
+matches, the row simply does not apply and the default mapping of section 14.13 takes over.
 
 This small set is deliberate: no loops beyond `forEach`, no arithmetic, no code. When a tool needs more, the
 manual marks the operation unsupported or explains the gap in `notes` rather than growing the language
-(`OPEN-QUESTIONS.md`). 0.3 added one construct, `concat`, because without it a manual cannot put two native lists
-(for example memory hits and term hits) into the one `matches` list where clients look for them.
+(`OPEN-QUESTIONS.md`). 0.3 added `concat`, because without it a manual cannot put two native lists (for example
+memory hits and term hits) into the one `matches` list where clients look for them, and the 0.3 revision added the
+`contains` matcher.
 
 ### 14.7 Output mapping
 
@@ -1051,11 +1084,21 @@ A status table maps native values to LXCP values:
 | `segmentStatus` | `state`, `attention`, `locked`, `excluded`, `subState` (section 8) |
 | `stepKind` | `kind` (section 5.2) |
 | `projectStatus` | `status` (`pending`, `open`, `completed`, `cancelled`), `subState` |
+| `proposalStatus` | `status` of a proposal (`pending`, `accepted`, `rejected`, `superseded`, `withdrawn`, section 10.2) |
+| `actorKind` | `kind` of an actor (`person`, `agent`), for example a proposal's `actor.kind` from the tool's author type |
 
 Rows are tried in order; the first whose `when` holds wins. Without a match, `default` applies; without a
 `default`, the client reports the unmapped value as an error and does not guess. Every value in a table MUST be a
 valid LXCP value; every `subState` and vendor `outcome` MUST carry a prefix (section 17). A `segmentStatus` table
 MUST NOT produce a state the manual's `capabilities.segmentStatus.states` does not list.
+
+An `actorKind` table decides whether rule 13.2 lets an agent accept a proposal, so it is conservative: a row MAY
+set `person` only for a native value the tool reserves for a person signed in interactively; a value that can also
+stand for an API key, a token, an integration or a service account MUST map to `agent`, and a `default`, when
+present, MUST be `agent`. Section 15.4 says what a client does with a mapped actor.
+
+There is no general value table: each kind lets `tools/check.py` and a client check every value against the LXCP
+member it feeds. A new kind is added when a live manual needs one (`OPEN-QUESTIONS.md`).
 
 ### 14.9 Pagination
 
@@ -1198,7 +1241,7 @@ rows tried in order:
 | Member | Rule |
 |---|---|
 | `status` | REQUIRED. A native HTTP status, or a list. MUST NOT be a status `expect.status` calls success. |
-| `when` | OPTIONAL condition on the answer (`$.response`), for example a native error code in the body. |
+| `when` | OPTIONAL condition on the answer (`$.response`), for example a native error code in the body, or, when the tool has no code, `{"contains": "..."}` on its message (section 14.6). |
 | `code` | REQUIRED. An LXCP error code (section 16.3) or a prefixed extension code. `stale` only on a step of a delivery operation. |
 | `retryable` | OPTIONAL. Overrides the code's usual value. |
 | `stale` | OPTIONAL, with `code: stale` only. Where the answer lists the stale entries: `items` (a query; each match is bound to `$.item`), `unit`, and optionally `segment` (absent: every segment of that unit). |
@@ -1283,6 +1326,12 @@ it. A client acting as an agent MUST refuse such a proposal when its receipt log
 otherwise MUST ask the person before accepting it, since another agent of the same person, or this client before
 its log was lost, may have made it. `label` and other text the tool shows about the proposer do not count.
 
+When a manual maps a proposal's `actor` (with an `actorKind` table, section 14.8), a client acting as an agent
+MUST refuse a proposal whose `actor.id` equals its own actor id (from whoami) or whose receipt log shows it as its
+own. For a proposal by another `agent` it MUST ask the person unless the mapped actor names, in `onBehalfOf`, a
+person other than the one this client acts for. A proposal mapped as by a `person` follows rule 13.2 as on a
+native server; this is why section 14.8 allows `person` only for values that cannot stand for a key or an agent.
+
 What is weaker: the tool will accept such an approval from any other client, and from the same client if its
 receipt log was lost. A tool that records no author on proposals cannot help the client tell them apart.
 
@@ -1317,6 +1366,9 @@ Synthesized events carry a client-made `id` (a hash of the work item, the type a
 polls never yield two events for one change, and `source` is the manual's URL. What is weaker: changes between two
 polls collapse into one, events arrive only as fast as the polls, and nothing is kept for a client that was not
 running.
+
+`events` can only poll an LXCP operation of the same manual. A tool's own change feed (for example a feed of
+proposal decisions) cannot be named yet; a client learns such changes on its next read (`OPEN-QUESTIONS.md`).
 
 ### 15.7 Other client duties
 
@@ -1612,6 +1664,24 @@ Informative: UTCP (Universal Tool Calling Protocol) 1.0; OpenAPI 3.1; Arazzo 1.0
 Standard Webhooks; ITS 2.0; IETF draft "The Idempotency-Key HTTP Header Field".
 
 ## 23. Changelog
+
+0.3 revision (2026-12-20), still 0.3 draft: fixes from the second live run (the same harness against a second tool,
+and the port of the first tool's manual to 0.3).
+
+- Manual: input names may contain hyphens; a hyphenated name is a header input, listed in `header_fields` and
+  sent as a header named exactly like it, as UTCP does. Manuals can now send `If-Match`, `Idempotency-Key` and a
+  session header built from `$.client.session`. Header names must not repeat, clash with `headers`, the
+  credential's header, or `Host`, `Content-Length`, `Content-Type`, `Transfer-Encoding`, `Connection`; a null
+  header value is not sent; a value with CR, LF or NUL is refused before sending (section 14.5).
+- Manual: a `contains` matcher (exact, case-sensitive substring of a string value), so an `expect.errors` row can
+  match a tool that says "stale" only in message text (sections 14.6, 14.16).
+- Manual: two status table kinds, `proposalStatus` and `actorKind`, so a proposal's `status` and `actor.kind` can
+  be mapped from native values. `actorKind` maps to `person` only for values that cannot stand for a key or an
+  agent, and its default is `agent`; section 15.4 says how a client uses a mapped proposal actor. No general value
+  table (section 14.8).
+- Not changed, recorded in `OPEN-QUESTIONS.md`: naming a tool's own event feed for `events` (section 15.6).
+- `examples/manuals/review-desk.lxcp-manual.json` shows each new construct; `tools/check.py` checks them;
+  conformance gains MV-23 to MV-25 and CM-26 to CM-28.
 
 0.3 (2026-12-20), "manual tested": fixes from the first live run of a reference client against a tool through a
 `tested` manual.

@@ -112,6 +112,13 @@ manual it lists.
 - [ ] MV-21 An output `context` appears only in `getPackage`.
 - [ ] MV-22 Every `http://` URL goes to a loopback host (`127.0.0.1`, `[::1]`, `localhost`); `verification.proven`
       appears only on a `tested` manual with a `report`, and lists only duties whose `enforcement` is `tool`.
+- [ ] MV-23 Header inputs (0.3 revision): every input name matches `^[A-Za-z][A-Za-z0-9_]*(-[A-Za-z0-9_]+)*$`; a
+      hyphenated input is listed in `header_fields` and is never a URL placeholder or the `body_field`.
+- [ ] MV-24 Header names, compared without case: no repeat across `header_fields` and `headers`, none is the header
+      the call's (or the sign-in entry's) `auth` sends the credential in, none is `Host`, `Content-Length`,
+      `Content-Type`, `Transfer-Encoding` or `Connection`.
+- [ ] MV-25 `proposalStatus` tables set only LXCP proposal statuses; `actorKind` tables set only `person` or
+      `agent`, and their `default`, when present, is `agent`; `contains` matchers hold a non-empty string.
 
 ### Live run (a reference client against a test account)
 
@@ -204,6 +211,14 @@ A manual client runs against a mock tool that serves the example manuals' routes
       innermost `forEach` match, `$.loop.step` the step's and `$.expand` the expansion's; output `context` entries
       are sent once per read, deduplicated by `id`. Checked against the expected results of
       `examples/manuals/review-desk.lxcp-manual.json` on the mock's fixtures.
+- [ ] CM-26 Header inputs: sends each `header_fields` input as a header of exactly that name; leaves out a header
+      whose value is null (no working session: no `LXCP-Session`); refuses before sending when a header value (for
+      example one built from a source text the mock planted) holds a carriage return, line feed or NUL.
+- [ ] CM-27 `contains`: an `expect.errors` row with `contains` matches the mock's message when the text is in it,
+      and when the mock changes the wording the default mapping applies; a non-string value never matches.
+- [ ] CM-28 Mapped proposal actors: as an agent, refuses a proposal whose mapped `actor.id` is its own, asks the
+      person about one mapped as by another `agent` with no `onBehalfOf`, and may accept one mapped as by a
+      `person`; a native author type with no row maps to `agent` through the table's default.
 
 ## Native level 1 (N1): read
 

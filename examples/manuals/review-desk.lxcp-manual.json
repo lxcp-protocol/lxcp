@@ -19,7 +19,7 @@
     "proven": ["staleWrites", "allOrNothing", "customerIsolation"]
   },
   "notes": [
-    "A fictional example that shows the constructs new in LXCP 0.3: a session block, typed variables, $.client, receipt ids sent before the write, expect.errors, staleCheck covers, concat, output context, $.loop and proposals without an actor. The tool, its routes and the report do not exist.",
+    "A fictional example that shows the constructs new in LXCP 0.3: a session block, typed variables, $.client, receipt ids sent before the write, expect.errors, staleCheck covers, concat, output context, $.loop and proposals without an actor; and from the 0.3 revision a header input (LXCP-Session), a contains matcher, and proposalStatus and actorKind tables. The tool, its routes and the report do not exist.",
     "The install runs on the operator's own machine, so its calls use plain http to a loopback host (spec 14.5).",
     "A Review Desk key is pinned to one tenant and reaches only that tenant's documents. It has no work list, so the person names the documents to work on."
   ],
@@ -95,6 +95,22 @@
         { "when": { "$.item.status": "signed_off" }, "set": { "state": "reviewed", "attention": "none", "subState": "desk:signed_off" } }
       ]
     },
+    "suggestionState": {
+      "kind": "proposalStatus",
+      "rows": [
+        { "when": { "$.item.state": "open" }, "set": { "status": "pending" } },
+        { "when": { "$.item.state": "taken" }, "set": { "status": "accepted" } },
+        { "when": { "$.item.state": "dismissed" }, "set": { "status": "rejected" } }
+      ]
+    },
+    "authorType": {
+      "kind": "actorKind",
+      "rows": [
+        { "when": { "$.item.author_type": "user" }, "set": { "kind": "person" }, "notes": ["user is a person signed in to the desk's web interface; keys never author as user."] }
+      ],
+      "default": { "kind": "agent" },
+      "notes": ["Every other author type (key, import, integration) maps to agent."]
+    },
     "documentStatus": {
       "kind": "workItemStatus",
       "rows": [
@@ -151,13 +167,19 @@
                   "object": {
                     "id": { "template": "{$.each.id}" },
                     "target": "$.each.text",
-                    "status": { "const": "pending" },
+                    "status": { "lookup": "suggestionState", "from": "$.each", "field": "status" },
                     "reason": "$.each.comment",
+                    "actor": {
+                      "object": {
+                        "kind": { "lookup": "authorType", "from": "$.each", "field": "kind" },
+                        "id": { "template": "desk-{$.each.author_type}-{$.each.author_id}" }
+                      }
+                    },
+                    "at": "$.each.created_at",
                     "label": "$.each.author_label"
                   }
                 },
-                "forEach": "$.item.suggestions[*]",
-                "where": { "$.each.state": "open" }
+                "forEach": "$.item.suggestions[*]"
               },
               "ext": { "object": { "desk": { "object": { "rowId": "$.item.id", "status": "$.item.status", "pagePosition": "$.loop.step.position" } } } }
             }
@@ -289,6 +311,7 @@
           "id": "suggest",
           "inputs": {
             "doc": "$.input.workItem.ext.desk.documentId",
+            "LXCP-Session": "$.client.session",
             "body": {
               "object": {
                 "lang": "$.input.workItem.ext.desk.language",
@@ -313,7 +336,7 @@
               }
             }
           },
-          "call": { "call_template_type": "http", "http_method": "POST", "url": "http://127.0.0.1:8080/api/v1/documents/{doc}/suggestions", "content_type": "application/json", "body_field": "body" },
+          "call": { "call_template_type": "http", "http_method": "POST", "url": "http://127.0.0.1:8080/api/v1/documents/{doc}/suggestions", "content_type": "application/json", "body_field": "body", "header_fields": ["LXCP-Session"] },
           "expect": {
             "status": [200],
             "errors": [
@@ -325,6 +348,12 @@
                 "notes": ["The desk stored nothing; the client re-reads the listed rows and reports stale with their current revisions."]
               },
               { "status": 409, "code": "wrong_status", "notes": ["Any other 409: the document is closed."] },
+              {
+                "status": 400,
+                "when": { "$.response.body.message": { "contains": "was changed by someone else" } },
+                "code": "stale",
+                "notes": ["Desk versions before 2.4 say a row is stale only in this English message, checked against 2.3; nothing was stored. Without a stale listing the client re-reads every delivered row."]
+              },
               { "status": 423, "code": "invalid", "notes": ["A row is locked; the desk stored nothing."] }
             ]
           },
@@ -339,7 +368,7 @@
           },
           "notes": [
             "The comment carries the client's receipt id (made before the call, spec 15.5), so a re-read after a lost answer shows whether the suggestion landed.",
-            "When the client has no working session, the first comment template is null and the second is used (spec 14.6)."
+            "When the client has no working session, the first comment template is null and the second is used (spec 14.6), and the LXCP-Session header is not sent (spec 14.5). The desk logs that header with each suggestion."
           ]
         }
       ]

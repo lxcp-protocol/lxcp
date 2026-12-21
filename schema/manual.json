@@ -351,7 +351,8 @@
             "notIn": { "type": "array", "items": { "type": ["string", "number", "boolean", "null"] } },
             "exists": { "type": "boolean" },
             "eqPath": { "$ref": "#/$defs/jsonPath" },
-            "neqPath": { "$ref": "#/$defs/jsonPath" }
+            "neqPath": { "$ref": "#/$defs/jsonPath" },
+            "contains": { "type": "string", "minLength": 1, "maxLength": 500, "description": "Holds when the value is a string containing this text exactly (case-sensitive, no normalization); never for a non-string (spec 14.6)." }
           }
         }
       ]
@@ -391,8 +392,16 @@
         "url": { "type": "string", "pattern": "^(https://|http://(127\\.0\\.0\\.1|\\[::1\\]|localhost)([:/]|$))", "maxLength": 2000, "description": "https, or plain http for a loopback host only (spec 14.5)." },
         "content_type": { "type": "string", "maxLength": 200 },
         "body_field": { "type": "string", "maxLength": 100 },
-        "header_fields": { "type": "array", "items": { "type": "string", "maxLength": 100 } },
-        "headers": { "type": "object", "additionalProperties": { "type": "string", "maxLength": 1000 } },
+        "header_fields": {
+          "type": "array",
+          "description": "Input names sent as headers named exactly like the input (UTCP). A hyphenated input name must be listed here. Header names compare without case and must not repeat or clash with headers, the credential's header, Host, Content-Length, Content-Type, Transfer-Encoding or Connection (spec 14.5).",
+          "items": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*(-[A-Za-z0-9_]+)*$", "maxLength": 64 }
+        },
+        "headers": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9_]*(-[A-Za-z0-9_]+)*$", "maxLength": 64 },
+          "additionalProperties": { "type": "string", "maxLength": 1000 }
+        },
         "auth": { "$ref": "#/$defs/utcpAuth" }
       }
     },
@@ -453,7 +462,8 @@
         "forEach": { "$ref": "#/$defs/jsonPath", "description": "Run this step once per match, bound to $.each and $.loop.step. Its output is evaluated once per run." },
         "inputs": {
           "type": "object",
-          "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$" },
+          "description": "Named values, each an expression. A name with a hyphen is a header input: it must be listed in header_fields and is never a URL placeholder or the body_field (spec 14.5).",
+          "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9_]*(-[A-Za-z0-9_]+)*$", "maxLength": 64 },
           "additionalProperties": { "$ref": "#/$defs/valueExpr" }
         },
         "call": { "$ref": "#/$defs/callTemplate" },
@@ -666,7 +676,7 @@
       "required": ["kind", "rows"],
       "additionalProperties": false,
       "properties": {
-        "kind": { "type": "string", "enum": ["workItemStatus", "segmentStatus", "stepKind", "projectStatus"] },
+        "kind": { "type": "string", "enum": ["workItemStatus", "segmentStatus", "stepKind", "projectStatus", "proposalStatus", "actorKind"] },
         "rows": {
           "type": "array",
           "minItems": 1,
@@ -720,6 +730,28 @@
               "default": { "$ref": "#/$defs/setProjectStatus" }
             }
           }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "proposalStatus" } } },
+          "then": {
+            "properties": {
+              "rows": { "items": { "properties": { "set": { "$ref": "#/$defs/setProposalStatus" } } } },
+              "default": { "$ref": "#/$defs/setProposalStatus" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "actorKind" } } },
+          "then": {
+            "properties": {
+              "rows": { "items": { "properties": { "set": { "$ref": "#/$defs/setActorKind" } } } },
+              "default": {
+                "$ref": "#/$defs/setActorKind",
+                "properties": { "kind": { "const": "agent" } },
+                "description": "An actorKind default is always agent (spec 14.8)."
+              }
+            }
+          }
         }
       ]
     },
@@ -767,6 +799,19 @@
         "status": { "type": "string", "enum": ["pending", "open", "completed", "cancelled"] },
         "subState": { "$ref": "common.json#/$defs/prefixedValue" }
       }
+    },
+    "setProposalStatus": {
+      "type": "object",
+      "required": ["status"],
+      "additionalProperties": false,
+      "properties": { "status": { "$ref": "segment.json#/$defs/proposal/properties/status" } }
+    },
+    "setActorKind": {
+      "type": "object",
+      "required": ["kind"],
+      "additionalProperties": false,
+      "description": "person only for a native value the tool reserves for a person signed in interactively; a value that can stand for a key, token, integration or service account maps to agent (spec 14.8).",
+      "properties": { "kind": { "$ref": "common.json#/$defs/actorKind" } }
     }
   }
 }

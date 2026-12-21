@@ -266,10 +266,12 @@ from it.
     `localhost` only. Requests to also allow `*.localhost`, `*.test` or private network addresses should be refused:
     traffic that leaves the machine needs TLS, and a self-signed certificate on a LAN host is the operator's choice.
 
-59. **Header names built from inputs.** Inputs become headers of the same name (`header_fields`), and input names
-    cannot hold a hyphen, so a manual cannot send `$.client.name` in a header such as `X-Client-Name`.
-    Recommendation: in 0.4 let `header_fields` be an object (header name to input name), after checking how UTCP
-    names headers (question 29); until then a manual sends client facts in the body or a query parameter.
+59. **Header names built from inputs (resolved in the 0.3 revision, draft decision).** Input names could not hold
+    a hyphen, so no manual could send `If-Match`, `Idempotency-Key` or a session header. UTCP sends each
+    `header_fields` entry as a header named exactly like the input, so the revision allows hyphens in input names
+    (a hyphenated input is a header input only) instead of adding a header-name map that UTCP does not have.
+    Alternative considered: `header_fields` as an object (header name to input name); rejected because a UTCP
+    client would not read it. Still open under question 29: whether UTCP keeps the header name's case as written.
 
 60. **Units finer than the native string.** Some tools split a string into sentence rows and do not expose which
     string or key a row came from, so an LXCP unit is a sentence and `unit.name` is empty. Recommendation: no core
@@ -279,6 +281,34 @@ from it.
 61. **Typed variables (draft decision).** 0.3 types variables as `string`, `integer` or `list` of strings.
     Recommendation: no objects or nested lists; a manual that needs structure in configuration is doing the client's
     job.
+
+## From the second live run (new in the 0.3 revision)
+
+62. **Value maps outside the four status tables (draft decision).** The second tool gave proposal status as numbers
+    and the author as a type (`service`, `user`); LXCP could not map either. The revision adds two table kinds,
+    `proposalStatus` and `actorKind`, rather than a general value table: a general table cannot be checked against
+    the member it feeds, and `actor.kind` decides rule 13.2, so `actorKind` maps to `person` only for values that
+    cannot stand for a key or an agent, with `agent` as the only allowed default. Recommendation: add a kind only
+    when a live manual needs one; reconsider a general table if four or more kinds pile up.
+
+63. **Error meaning in message text (draft decision).** Some tools signal stale only in an error message. The
+    revision adds a `contains` matcher (exact, case-sensitive substring of a string value), usable in any condition.
+    Message text changes with versions and languages, so a manual SHOULD prefer a structured member and note which
+    versions and languages it checked; when the text drifts the row stops matching and the default mapping applies,
+    which reports an error rather than a false success. Not added: a regular expression matcher (harder to read and
+    to bound) and `containsPath` (a value from another query, which would let a `where` keep only glossary terms
+    that occur in a segment's source, issue 4 of the second run). Recommendation: add `containsPath` in 0.4 if a
+    second tool lacks a concordance route; until then a manual uses the tool's per-text term route.
+
+64. **Naming a tool's own event feed for `events`.** `events` can only poll an LXCP operation (`pollOperation`), so a
+    tool's own change feed, for example a feed of proposal decisions, cannot be named; a client learns those changes
+    on its next read. Not fixed in the revision: it needs an output target for the event envelope, a native type to
+    LXCP type table, rules for where the client keeps the cursor and where a new client starts, and event ids
+    stable across restarts. Recommendation for 0.4: `events.via: "feed"` with `steps`, `pagination` of style
+    `cursor` (the client stores the last cursor per credential and starts at the feed's current end), an output
+    that maps each native change to `type` (through a new `eventType` table kind), `workItem` and `data`, and `id`
+    as the hash of the manual URL and the native event id. Together with question 56 (`pollOperation: getPackage`)
+    this covers tools with and without a feed.
 
 ## Governance
 

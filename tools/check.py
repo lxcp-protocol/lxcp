@@ -23,7 +23,10 @@ What it checks:
      the operations. Since 0.3 also: the session block ($.session), $.client, $.loop and $.expand references,
      typed variables and where each variable form may appear, the customer key's context, expect.errors rows,
      staleCheck covers, output context (getPackage only), plain http for loopback hosts only, and
-     verification.proven.
+     verification.proven. Since the 0.3 revision also: header inputs (hyphenated input names are listed in
+     header_fields and never used in the URL or as the body), header names that repeat or clash with headers,
+     the credential's header or reserved headers, and proposalStatus and actorKind tables (an actorKind default
+     is agent).
 """
 from __future__ import annotations
 
@@ -341,7 +344,11 @@ TABLE_FIELDS = {
     "segmentStatus": {"state", "attention", "locked", "excluded", "subState"},
     "stepKind": {"kind"},
     "projectStatus": {"status", "subState"},
+    "proposalStatus": {"status"},
+    "actorKind": {"kind"},
 }
+# Headers a manual never sets itself (spec 14.5); the credential's header is checked per call.
+RESERVED_HEADERS = {"host", "content-length", "content-type", "transfer-encoding", "connection"}
 PLACEHOLDER = re.compile(r"(?<!\$)\{([A-Za-z][A-Za-z0-9_]*)\}")
 VARIABLE = re.compile(r"\$\{([A-Za-z0-9_]+)\}")
 TEMPLATE_PATH = re.compile(r"\{(\$[^{}]*)\}")
@@ -433,6 +440,39 @@ def all_steps(manual: dict):
                 yield f"operations/{name}", s
 
 
+def check_headers(where: str, group: str, step: dict, manual: dict) -> None:
+    """Header inputs and header names of one call (spec 14.5)."""
+    call = step["call"]
+    sw = f"{where}/{group} step {step['id']}"
+    header_fields = list(call.get("header_fields") or [])
+    for name in (step.get("inputs") or {}):
+        if "-" not in name:
+            continue
+        if name not in header_fields:
+            fail(f"{sw}: input {name} has a hyphen, so it is a header input and must be listed in header_fields")
+        if name == call.get("body_field"):
+            fail(f"{sw}: header input {name} cannot be the body_field")
+    for name in re.findall(r"(?<!\$)\{([A-Za-z][A-Za-z0-9_-]*)\}", call["url"]):
+        if "-" in name:
+            fail(f"{sw}: URL placeholder {{{name}}} has a hyphen; hyphenated inputs are headers only")
+    seen: dict[str, str] = {}
+    for name in header_fields + list((call.get("headers") or {}).keys()):
+        low = name.lower()
+        if low in seen:
+            fail(f"{sw}: header {name} is set twice (as {seen[low]} and {name}; header names ignore case)")
+        seen[low] = name
+        if low in RESERVED_HEADERS:
+            fail(f"{sw}: header {name} is set by the client, never by a manual")
+    auths = [call["auth"]] if call.get("auth") else [e["auth"] for e in manual.get("signIn", []) if e.get("auth")]
+    for auth in auths:
+        if auth.get("location", "header") == "header" and auth.get("var_name"):
+            cred = auth["var_name"].lower()
+            if cred in seen:
+                fail(f"{sw}: header {seen[cred]} is the header the credential is sent in")
+        elif auth.get("auth_type") in ("basic", "oauth2") and "authorization" in seen:
+            fail(f"{sw}: header {seen['authorization']} is the header the credential is sent in")
+
+
 def check_manual(path: Path, manual: dict) -> int:
     where = f"examples/manuals/{path.name}"
     n_fail = len(FAILS)
@@ -510,6 +550,9 @@ def check_manual(path: Path, manual: dict) -> int:
         "workItemStatus": set(common["workItemStatus"]["enum"]),
         "kind": set(common["stepKind"]["enum"]),
         "projectStatus": {"pending", "open", "completed", "cancelled"},
+        "proposalStatus": set(json.loads((SCHEMA_DIR / "segment.json").read_text(encoding="utf-8"))
+                              ["$defs"]["proposal"]["properties"]["status"]["enum"]),
+        "actorKind": set(common["actorKind"]["enum"]),
     }
     prefixed = re.compile(common["prefixedValue"]["pattern"])
     produced_states: set[str] = set()
@@ -526,6 +569,13 @@ def check_manual(path: Path, manual: dict) -> int:
                     fail(f"{tw}: status {v!r} is not an LXCP work item status")
                 elif k == "status" and kind == "projectStatus" and v not in enums["projectStatus"]:
                     fail(f"{tw}: status {v!r} is not an LXCP project status")
+                elif k == "status" and kind == "proposalStatus" and v not in enums["proposalStatus"]:
+                    fail(f"{tw}: status {v!r} is not an LXCP proposal status")
+                elif k == "kind" and kind == "actorKind":
+                    if v not in enums["actorKind"]:
+                        fail(f"{tw}: kind {v!r} is not an LXCP actor kind")
+                    elif i == len(table["rows"]) and v != "agent":
+                        fail(f"{tw}: an actorKind default must be agent (spec 14.8)")
                 elif k == "state" and v not in enums["state"]:
                     fail(f"{tw}: state {v!r} is not an LXCP segment state")
                 elif k == "attention" and v not in enums["attention"]:
@@ -597,6 +647,7 @@ def check_manual(path: Path, manual: dict) -> int:
                 fail(f"{where}/{group} step {s['id']}: {name} is used as body or header but is not an input")
             for name in inputs - used - named:
                 fail(f"{where}/{group} step {s['id']}: input {name} is never used by the call")
+            check_headers(where, group, s, manual)
             url = VARIABLE.sub(lambda m: var_text((variables.get(m.group(1)) or {}).get("default", "x")), call["url"])
             host = (urlsplit(url).hostname or "").lower()
             if not host_matches(host, hosts):
